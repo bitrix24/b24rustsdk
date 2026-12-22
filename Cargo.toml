@@ -1,0 +1,85 @@
+[package]
+name = "bitrix24"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Async Bitrix24 REST client with typed methods, OAuth, batch and pagination"
+readme = "README.md"
+repository = "https://github.com/bitrix24/b24rustsdk"
+license = "MIT"
+publish = ["crates-io"]
+exclude = ["/.github", "/.gitattributes", "/.gitignore", "/benches/results"]
+
+[features]
+default = []
+typed = ["dep:base64"]
+test-support = ["dep:wiremock"]
+oauth = ["tokio/sync", "tokio/rt"]
+app = ["oauth", "dep:subtle"]
+multipart = ["reqwest/multipart", "dep:base64"]
+blocking = ["tokio/rt", "tokio/rt-multi-thread", "tokio/net"]
+
+[dependencies]
+base64 = { version = "0.22", optional = true }
+reqwest = { version = "0.12.28", default-features = false, features = ["rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value", "preserve_order"] }
+thiserror = "2"
+subtle = { version = "2.6", optional = true }
+tokio = { version = "1.39", features = ["time"] }
+url = "2"
+wiremock = { version = "0.6.5", optional = true }
+
+[dev-dependencies]
+base64 = "0.22"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+ring = "0.17"
+serde_urlencoded = "0.7"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync"] }
+wiremock = "0.6"
+
+[[example]]
+name = "acceptance"
+required-features = ["typed", "multipart"]
+
+[[example]]
+name = "app_acceptance"
+required-features = ["typed", "app"]
+
+# Synthetic benchmarks: std-only harness in benches/common, run with tools/bench.sh.
+[[bench]]
+name = "cpu_batch"
+harness = false
+
+[[bench]]
+name = "cpu_response"
+harness = false
+
+[[bench]]
+name = "cpu_app"
+harness = false
+required-features = ["app"]
+
+[[bench]]
+name = "e2e_call"
+harness = false
+
+[[bench]]
+name = "e2e_batch"
+harness = false
+
+[[bench]]
+name = "e2e_pager"
+harness = false
+
+[[bench]]
+name = "e2e_multipart"
+harness = false
+required-features = ["multipart"]
+
+[[bench]]
+name = "e2e_blocking"
+harness = false
+required-features = ["blocking"]

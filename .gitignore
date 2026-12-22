@@ -1,0 +1,7 @@
+/target
+Cargo.lock.bak
+.env
+.env.*
+.DS_Store
+/.github/consumer/target/
+/.github/consumer/Cargo.lock

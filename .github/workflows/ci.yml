@@ -1,0 +1,83 @@
+name: Rust SDK
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+  RUSTDOCFLAGS: -D warnings -D missing-docs
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - run: cargo +stable test --locked
+      - run: cargo +stable test --locked --all-features
+      - run: cargo +stable test --locked --features blocking
+      # Exercises only wiremock tests, never executes the example against a portal.
+      - run: cargo +stable test --locked --example batch_v3_probe
+      - run: cargo +stable test --locked --all-features --example live
+      - run: cargo +stable test --locked --all-features --example acceptance
+      - run: cargo +stable test --locked --features app,typed --example app_acceptance
+      - if: runner.os == 'Linux'
+        run: |
+          python3 -B .github/test_verify_package.py
+          python3 -B tools/test_typed_coverage.py
+          python3 examples/acceptance/fixture.py
+          python3 -B examples/acceptance/test_docx.py
+          cargo +stable test --locked --features multipart --test template_upload -- --ignored
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+          cargo +stable clippy --locked --all-targets --no-default-features -- -D warnings
+          cargo +stable doc --locked --all-features --no-deps
+          cargo +stable fmt --manifest-path .github/consumer/Cargo.toml --check
+          cargo +stable check --manifest-path .github/consumer/Cargo.toml
+          cargo +stable test --manifest-path .github/consumer/Cargo.toml
+          git diff --exit-code
+      - name: Verify release candidate and test the unpacked crate
+        if: runner.os == 'Linux' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+        run: python3 -B .github/verify_package.py
+  features:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        rust: ['1.88.0', stable]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install "${{ matrix.rust }}" --profile minimal
+      - name: Check library without dev dependencies
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+        run: |
+          for auth in '' oauth app; do
+            for files in '' multipart; do
+              for api in '' typed; do
+                for sync in '' blocking; do
+                  cargo check --lib --locked --no-default-features --features "$auth $files $api $sync"
+                done
+              done
+            done
+          done
+          cargo check --lib --locked --no-default-features --features test-support
+          cargo check --lib --locked --all-features
