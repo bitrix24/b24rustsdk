@@ -46,31 +46,23 @@ def ci(run, branch):
             and run["path"] == ".github/workflows/ci.yml", "Missing successful push CI")
 
 
-def public_api(path):
-    # Read public settings without granting the job administrative permissions.
-    request = Request(f"https://api.github.com/repos/{REPO}{path}",
-                      headers={"User-Agent": "bitrix24-release"})
-    with urlopen(request, timeout=20) as response:
-        return json.load(response)
-
-
 def check_release():
     require(api("")["visibility"] == "public", "Repository is not public")
     require(api("/commits/main")["sha"] == os.environ["GITHUB_SHA"], "Dispatch is stale")
     require(api("/branches/main")["protected"], "Unprotected main")
-    env = public_api("/environments/release")
+    env = api("/environments/release")
     require(env["can_admins_bypass"] is False, "Admin bypass enabled")
     require(any(rule["type"] == "required_reviewers" and rule.get("prevent_self_review")
                 and rule.get("reviewers") for rule in env["protection_rules"]),
             "Independent review required")
-    policies = public_api("/environments/release/deployment-branch-policies")
+    policies = api("/environments/release/deployment-branch-policies")
     require(env["deployment_branch_policy"]["custom_branch_policies"]
             and policies["total_count"] == 1
             and [(p["type"], p["name"]) for p in policies["branch_policies"]] == [("branch", "main")],
             "Only main may deploy")
     # GitHub hides bypass actors from public API callers. Check them manually too.
     for rule_id, expected in ((30226692, {"update", "deletion"}), (30226697, {"creation"})):
-        ruleset = public_api(f"/rulesets/{rule_id}")
+        ruleset = api(f"/rulesets/{rule_id}")
         require(ruleset["target"] == "tag" and ruleset["enforcement"] == "active"
                 and ruleset["conditions"]["ref_name"] == {"include": ["refs/tags/v*"], "exclude": []}
                 and expected <= {rule["type"] for rule in ruleset["rules"]},

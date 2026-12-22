@@ -96,6 +96,7 @@ jobs:
           CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_PUBLISH_NEW }}
         run: |
           test -n "$CARGO_REGISTRY_TOKEN"
-          cargo publish --locked --registry crates-io
+          # The token-free dry run above already built and verified this archive.
+          cargo publish --locked --no-verify --registry crates-io
       - name: Compare the registry checksum
         run: python3 -B controls/.github/release.py published

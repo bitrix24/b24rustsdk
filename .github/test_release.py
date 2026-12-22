@@ -7,9 +7,11 @@ import release as r
 
 class ReleaseTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch("builtins.print"))
         self.enterContext(patch.dict(r.os.environ, GITHUB_REPOSITORY=r.REPO,
                                      GITHUB_REF="refs/heads/main", GITHUB_SHA="dispatch"))
-        self.enterContext(patch.object(r.subprocess, "check_output", side_effect=[r.SHA, b""]))
+        self.git = self.enterContext(patch.object(r.subprocess, "check_output",
+                                                  side_effect=[r.SHA, b""]))
         self.run_ci = dict(head_sha=r.SHA, head_branch=r.TAG, event="push",
                            conclusion="success", path=".github/workflows/ci.yml")
         self.tag = dict(tag=r.TAG, object=dict(type="commit", sha=r.SHA))
@@ -28,15 +30,14 @@ class ReleaseTests(unittest.TestCase):
                         deployment_branch_policy=dict(custom_branch_policies=True))
         self.review(True)
         self.policies = dict(total_count=1, branch_policies=[dict(type="branch", name="main")])
-        self.public = {
+        self.responses.update({
             "/environments/release": self.env,
             "/environments/release/deployment-branch-policies": self.policies,
-        }
+        })
         for key, types in (("30226692", ["update", "deletion"]), ("30226697", ["creation"])):
-            self.public["/rulesets/" + key] = dict(
+            self.responses["/rulesets/" + key] = dict(
                 enforcement="active", target="tag", rules=[dict(type=t) for t in types],
                 conditions=dict(ref_name=dict(include=["refs/tags/v*"], exclude=[])))
-        self.enterContext(patch.object(r, "public_api", side_effect=self.public.__getitem__))
 
     def review(self, independent):
         self.env["protection_rules"] = [
@@ -65,16 +66,40 @@ class ReleaseTests(unittest.TestCase):
         self.assertRaisesRegex(SystemExit, "Only main", r.gate, "verify")
 
     def test_disabled_tag_rules(self):
-        self.public["/rulesets/30226692"]["enforcement"] = "disabled"
+        self.responses["/rulesets/30226692"]["enforcement"] = "disabled"
         self.assertRaisesRegex(SystemExit, "tag protection", r.gate, "publish")
 
     def test_tag_exemption(self):
-        self.public["/rulesets/30226697"]["conditions"]["ref_name"]["exclude"] = ["refs/tags/v0.1.0"]
+        self.responses["/rulesets/30226697"]["conditions"]["ref_name"]["exclude"] = ["refs/tags/v0.1.0"]
         self.assertRaisesRegex(SystemExit, "tag protection", r.gate, "verify")
 
     def test_valid_release(self):
         r.gate("publish")
         self.registry.assert_called_once_with()
+
+    def test_wrong_checkout_head(self):
+        self.git.side_effect = ["wrong-head", b""]
+        self.assertRaisesRegex(SystemExit, "Wrong checkout", r.gate, "verify")
+        self.registry.assert_not_called()
+
+    def test_dirty_checkout(self):
+        self.git.side_effect = [r.SHA, b" M Cargo.toml"]
+        self.assertRaisesRegex(SystemExit, "Wrong checkout", r.gate, "publish")
+
+    def test_archive_checksum(self):
+        with patch.object(r.Path, "read_bytes", return_value=b"abc") as read:
+            with patch.object(r, "DIGEST", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"):
+                r.main("checksum")
+                read.return_value = b"modified"
+                self.assertRaisesRegex(SystemExit, "Archive mismatch", r.main, "checksum")
+
+    def test_lightweight_tag(self):
+        self.responses["/git/ref/tags/" + r.TAG]["object"] = dict(type="commit", sha=r.SHA)
+        self.assertRaisesRegex(SystemExit, "Expected annotated", r.gate, "publish")
+
+    def test_tag_points_to_non_commit(self):
+        self.tag["object"]["type"] = "tree"
+        self.assertRaisesRegex(SystemExit, "Tag does not point", r.gate, "publish")
 
     def test_wrong_commit(self):
         self.tag["object"]["sha"] = "other"
