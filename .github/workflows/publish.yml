@@ -1,0 +1,102 @@
+name: Release bitrix24 0.1.0
+run-name: bitrix24 0.1.0 / ${{ inputs.mode }} / @${{ github.actor }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: First release only
+        type: choice
+        options: [verify, publish]
+        required: true
+        default: verify
+      confirmation:
+        description: 'Only for publish, type "publish bitrix24 0.1.0"'
+        type: string
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: bitrix24-first-release
+  cancel-in-progress: false
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_TEST_DEBUG: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'bitrix24/b24rustsdk' &&
+      github.ref == 'refs/heads/main' &&
+      (inputs.mode == 'verify' ||
+       (inputs.mode == 'publish' && github.ref_protected &&
+        inputs.confirmation == 'publish bitrix24 0.1.0'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - &automation
+        name: Check out release controls from the dispatch commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+          path: controls
+      - &source
+        name: Check out the accepted SDK
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: f3d55a89207b07fa440385af3de889b50cbe1d65
+          path: sdk
+      - &setup
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: python3 -B ../controls/.github/test_release.py
+        working-directory: sdk
+      - &gate
+        name: Check revision, CI and registry
+        working-directory: sdk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: python3 -B ../controls/.github/release.py "$MODE"
+      - name: Test unpacked crate and downstream consumer
+        working-directory: sdk
+        run: python3 -B .github/verify_package.py
+      - &dry
+        name: Rehearse publication and match the accepted archive
+        working-directory: sdk
+        run: |
+          cargo publish --locked --dry-run --registry crates-io
+          python3 -B ../controls/.github/release.py checksum
+
+  publish:
+    needs: verify
+    if: >-
+      inputs.mode == 'publish' && inputs.confirmation == 'publish bitrix24 0.1.0' &&
+      github.repository == 'bitrix24/b24rustsdk' && github.ref == 'refs/heads/main' &&
+      github.ref_protected && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: release
+    steps:
+      - *automation
+      - *source
+      - *setup
+      - *dry
+      - *gate
+      - name: First publication only
+        working-directory: sdk
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_PUBLISH_NEW }}
+        run: |
+          test -n "$CARGO_REGISTRY_TOKEN"
+          # The token-free dry run above already built and verified this archive.
+          cargo publish --locked --no-verify --registry crates-io
+      - name: Compare the registry checksum
+        run: python3 -B controls/.github/release.py published
