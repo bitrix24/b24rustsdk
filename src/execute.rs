@@ -1,4 +1,4 @@
-use crate::{request::Body, CallResult, Client, Error, Result};
+use crate::{request::Body, transport::Reply, CallResult, Client, Error, Result};
 use std::time::Duration;
 use tokio::time::{timeout_at, Instant};
 use url::Url;
@@ -142,7 +142,12 @@ impl Client {
             *attempts += 1;
             let response = self.send_once(method, request).await;
             let mut error = match check_ready(deadline, method, *attempts, response)? {
-                Ok(result) => return Ok(result),
+                Ok(Reply::Success(result)) => return Ok(result),
+                Ok(Reply::MethodError(mut api)) => {
+                    api.method = method.to_owned();
+                    api.attempt = *attempts;
+                    return Err(Error::Api(api));
+                }
                 Err(error) => error,
             };
             if let Error::Api(api) = &mut error {

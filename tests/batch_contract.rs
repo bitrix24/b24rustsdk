@@ -810,3 +810,28 @@ async fn command_error_with_other_numeric_code_keeps_its_previous_reading() {
         assert_eq!(error.api().unwrap().description, expect, "{description}");
     }
 }
+
+#[tokio::test]
+async fn recent_chats_unknown_total_does_not_fail_a_mixed_batch() {
+    let (server, client) = portal().await;
+    let mut batch = Batch::new();
+    let chats = batch.add("im.recent.list", &json!({"LIMIT": 1})).unwrap();
+    let deals = batch.add("crm.deal.list", &()).unwrap();
+    respond(
+        &server,
+        reply(json!({
+            "result": {"cmd1":{"items":[{"id":"chat1"}]}, "cmd2":[]},
+            "result_total":{"cmd1":-1,"cmd2":0},
+            "result_next":{"cmd1":1}
+        })),
+    )
+    .await;
+    let result = client.call_batch(&batch).await.unwrap();
+    assert_eq!(result.total(&chats), None);
+    assert_eq!(result.next(&chats), Some(1));
+    assert_eq!(result.total(&deals), Some(0));
+    assert_eq!(
+        result.decode::<Value>(&chats).unwrap()["items"][0]["id"],
+        "chat1"
+    );
+}
