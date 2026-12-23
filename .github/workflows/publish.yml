@@ -65,15 +65,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ inputs.mode }}
         run: python3 -B ../controls/.github/release.py "$MODE"
-      - name: Test unpacked crate and downstream consumer
-        working-directory: sdk
-        run: python3 -B .github/verify_package.py
+      # Rehearse on a clean checkout just like the protected publish job.
       - &dry
         name: Rehearse publication and match the accepted archive
         working-directory: sdk
         run: |
           cargo publish --locked --dry-run --registry crates-io
           python3 -B ../controls/.github/release.py checksum
+      - name: Test unpacked crate and downstream consumer
+        working-directory: sdk
+        run: python3 -B .github/verify_package.py
 
   publish:
     needs: verify

@@ -1,4 +1,6 @@
 """Offline tests. No real tag, token, network request or Cargo invocation."""
+import contextlib
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -87,11 +89,18 @@ class ReleaseTests(unittest.TestCase):
         self.assertRaisesRegex(SystemExit, "Wrong checkout", r.gate, "publish")
 
     def test_archive_checksum(self):
-        with patch.object(r.Path, "read_bytes", return_value=b"abc") as read:
-            with patch.object(r, "DIGEST", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"):
-                r.main("checksum")
-                read.return_value = b"modified"
-                self.assertRaisesRegex(SystemExit, "Archive mismatch", r.main, "checksum")
+        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
+            package = r.Path("target/package")
+            staged = package / "tmp-crate" / "bitrix24-0.1.0.crate"
+            staged.parent.mkdir(parents=True)
+            self.enterContext(patch.object(r, "DIGEST", r.hashlib.sha256(b"accepted").hexdigest()))
+            (package / staged.name).write_bytes(b"accepted")
+            self.assertRaisesRegex(SystemExit, "Missing cargo publish", r.main, "checksum")
+            staged.write_bytes(b"modified")
+            self.assertRaisesRegex(SystemExit, "Archive mismatch", r.main, "checksum")
+            staged.write_bytes(b"accepted")
+            (package / staged.name).unlink()
+            r.main("checksum")
 
     def test_lightweight_tag(self):
         self.responses["/git/ref/tags/" + r.TAG]["object"] = dict(type="commit", sha=r.SHA)
