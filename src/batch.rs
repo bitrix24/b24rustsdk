@@ -64,7 +64,10 @@ struct Cmd {
 /// limit. 50 `crm.deal.add` take ~30 s inside one HTTP request.
 #[derive(Clone, Default)]
 pub struct Batch {
-    /// Stop at the first failing command, including across requests.
+    /// Stop at the first failure the portal detects, including across requests.
+    /// The portal treats nested BI Connector errors as successful results, so
+    /// later commands in the same request can still run. The SDK stops sending
+    /// subsequent requests once it detects such an error.
     /// Required for [result_ref] and hand-written result placeholders.
     pub halt: bool,
     cmds: Vec<Cmd>,
@@ -1025,20 +1028,39 @@ mod tests {
     }
 
     #[test]
-    fn numeric_connector_error_fails_the_batch_command() {
+    fn connector_errors_with_partial_details_fail_the_batch_command() {
         let mut batch = Batch::new();
         let cmd = batch.add("biconnector.table.fields.update", &()).unwrap();
-        let raw = serde_json::value::to_raw_value(&json!({
-            "result":{"cmd1":{"error":{"error":0,"error_description":"Table was not found."}}}
-        }))
-        .unwrap();
-        let mut result = BatchResult::for_plan(&batch.prepare().unwrap());
-        result.apply(&batch.cmds, false, &raw, 1).unwrap();
-        let Err(Error::Api(error)) = result.get(&cmd) else {
-            panic!("expected numeric connector error")
-        };
-        assert_eq!(error.code, "0");
-        assert_eq!(error.description, "Table was not found.");
+        for (error, code, description) in [
+            (
+                json!({"error":0,"error_description":"Table was not found."}),
+                "0",
+                "Table was not found.",
+            ),
+            (
+                json!({"error":"","error_description":"Could not save columns"}),
+                "",
+                "Could not save columns",
+            ),
+            (
+                json!({"error":"DATASET_UPDATE_ERROR"}),
+                "DATASET_UPDATE_ERROR",
+                "",
+            ),
+        ] {
+            let raw = serde_json::value::to_raw_value(&json!({
+                "result":{"cmd1":{"error":error}}
+            }))
+            .unwrap();
+            let mut result = BatchResult::for_plan(&batch.prepare().unwrap());
+            result.apply(&batch.cmds, false, &raw, 1).unwrap();
+            assert_eq!(result.state(&cmd), Some(CmdState::Failed));
+            let Err(Error::Api(error)) = result.get(&cmd) else {
+                panic!("expected connector error")
+            };
+            assert_eq!(error.code, code);
+            assert_eq!(error.description, description);
+        }
     }
 
     #[test]

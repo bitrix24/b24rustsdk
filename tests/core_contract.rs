@@ -563,6 +563,7 @@ async fn biconnector_nested_errors_preserve_the_response_without_replay() {
         ("biconnector.dataset.get", "DATASET_NOT_FOUND"),
         ("biconnector.source.get", "SOURCE_NOT_FOUND"),
         ("biconnector.table.fields.update", "QUERY_LIMIT_EXCEEDED"),
+        ("biconnector.table.fields.update", ""),
         ("biconnector.connector.add", "expired_token"),
     ] {
         let server = MockServer::start().await;
@@ -608,6 +609,34 @@ async fn biconnector_numeric_zero_is_an_error_code() {
 }
 
 #[tokio::test]
+async fn biconnector_codes_do_not_require_a_string_description() {
+    for (error, code) in [
+        (json!({"error": 0}), "0"),
+        (
+            json!({"error": "SOURCE_NOT_FOUND", "error_description": null}),
+            "SOURCE_NOT_FOUND",
+        ),
+        (json!({"error": "FAILED", "error_description": 1}), "FAILED"),
+    ] {
+        let server = MockServer::start().await;
+        let body = json!({"result":{"error":error}}).to_string();
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(body.clone(), "application/json"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let err = new(&server, false)
+            .call("biconnector.source.add", &())
+            .await
+            .unwrap_err();
+        let api = err.api().unwrap();
+        assert_eq!(api.code, code);
+        assert!(api.description.is_empty());
+        assert_eq!(api.raw_body, body);
+    }
+}
+
+#[tokio::test]
 async fn biconnector_nested_errors_are_limited_to_known_v1_methods() {
     let server = MockServer::start().await;
     let payload = json!({"error":{"error":"ACCESS_DENIED","error_description":"private detail"}});
@@ -637,7 +666,10 @@ async fn biconnector_successes_and_other_error_shapes_stay_ordinary_data() {
         json!([{"error":{"error":"row","error_description":"data"}}]),
         json!({"error":null}),
         json!({"error":{"error":false,"error_description":"data"}}),
-        json!({"error":{"error":0}}),
+        json!({"error":{"error":1.5,"error_description":"data"}}),
+        json!({"error":{"error":""}}),
+        json!({"error":{"error":"","error_description":""}}),
+        json!({"error":{"error_description":"data"}}),
         json!({"error":{"code":"other","message":"data"}}),
         json!({"error":"data","error_description":"data"}),
     ] {

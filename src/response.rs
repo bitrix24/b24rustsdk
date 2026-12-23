@@ -171,12 +171,16 @@ pub(crate) fn biconnector_error(method: &str, result: &RawValue) -> Option<ApiEr
         Value::Number(n) if n.is_i64() || n.is_u64() => n.to_string(),
         _ => return None,
     };
-    if code.is_empty() {
+    // Some BI failures supply only a description, others only a code.
+    let description = member(error, "error_description")
+        .and_then(|raw| serde_json::from_str::<String>(raw.get()).ok())
+        .unwrap_or_default();
+    if code.is_empty() && description.is_empty() {
         return None;
     }
     Some(ApiError {
         code,
-        description: serde_json::from_str(member(error, "error_description")?.get()).ok()?,
+        description,
         ..Default::default()
     })
 }
