@@ -1,5 +1,11 @@
 # Change log
 
+## Unreleased
+
+- Treat `total = -1` as an unknown count for `im.recent.list`, including REST v1 batches. Use the response's `hasMore` flag for pagination.
+- Report nested BI Connector failures as API errors in REST v1 calls and individual batch commands. This includes numeric error code zero. Check the server state before retrying writes.
+- Preserve integer REST v3 validation fields as decimal strings, including Booking error identifiers.
+
 ## 0.1.0
 
 First release. See [support in 0.1.0](README.md#support-in-010).

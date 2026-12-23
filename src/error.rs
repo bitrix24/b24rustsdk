@@ -21,7 +21,7 @@ pub mod codes {
 /// One entry of the REST 3.0 `error.validation` array.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ValidationError {
-    /// Request field reported by the portal.
+    /// Request field or integer validation identifier, represented as text.
     pub field: String,
     /// Portal-provided explanation. It may contain submitted values.
     pub message: String,

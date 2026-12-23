@@ -512,3 +512,193 @@ async fn duplicate_v3_error_code_does_not_authorize_a_retry() {
     ));
     assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
+
+#[tokio::test]
+async fn recent_chats_preserve_results_when_the_count_is_unknown() {
+    for name in ["im.recent.list", "IM.RECENT.LIST.json"] {
+        let server = MockServer::start().await;
+        let result = json!({"items":[{"id":"chat1"}],"hasMore":true});
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "result": result, "total": -1, "next": 1
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let page = new(&server, false)
+            .call(name, &json!({"LIMIT":1}))
+            .await
+            .unwrap();
+        assert_eq!(page.total, None);
+        assert_eq!(page.next, Some(1));
+        assert_eq!(page.decode::<serde_json::Value>().unwrap(), result);
+    }
+}
+
+#[tokio::test]
+async fn recent_chats_do_not_relax_other_metadata_checks() {
+    for (name, body) in [
+        ("crm.deal.list", r#"{"result":[],"total":-1}"#),
+        ("im.recent.list", r#"{"result":{},"total":-2}"#),
+        ("im.recent.list", r#"{"result":{},"total":-1,"next":-1}"#),
+        ("im.recent.list", r#"{"result":{},"total":-1,"total":1}"#),
+    ] {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(body, "application/json"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            new(&server, false).call(name, &()).await,
+            Err(Error::Protocol(_))
+        ));
+    }
+}
+
+#[tokio::test]
+async fn biconnector_nested_errors_preserve_the_response_without_replay() {
+    for (name, code) in [
+        ("BICONNECTOR.CONNECTOR.GET.json", "CONNECTOR_NOT_FOUND"),
+        ("biconnector.dataset.get", "DATASET_NOT_FOUND"),
+        ("biconnector.source.get", "SOURCE_NOT_FOUND"),
+        ("biconnector.table.fields.update", "QUERY_LIMIT_EXCEEDED"),
+        ("biconnector.connector.add", "expired_token"),
+    ] {
+        let server = MockServer::start().await;
+        let body = format!(
+            r#"{{"result": {{"error": {{"error":"{code}", "error_description":"private detail"}}}}}}"#
+        );
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw(body.clone(), "application/json"))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let err = new(&server, false)
+            .call_opts(name, &(), bitrix24::CallOptions::idempotent())
+            .await
+            .unwrap_err();
+        let api = err.api().unwrap();
+        assert_eq!(api.code, code);
+        assert_eq!(api.description, "private detail");
+        assert_eq!(api.raw_body, body);
+        assert_eq!(api.method, name);
+        assert_eq!((api.http_status, api.attempt), (200, 1));
+        assert!(!format!("{err:?}").contains("private detail"));
+    }
+}
+
+#[tokio::test]
+async fn biconnector_numeric_zero_is_an_error_code() {
+    let server = MockServer::start().await;
+    let body = r#"{"result":{"error":{"error":0,"error_description":"Error creating table"}}}"#;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(body, "application/json"))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let err = new(&server, false)
+        .call_json::<serde_json::Value, _>("biconnector.dataset.add", &())
+        .await
+        .unwrap_err();
+    let api = err.api().unwrap();
+    assert_eq!(api.code, "0");
+    assert_eq!(api.description, "Error creating table");
+    assert_eq!(api.raw_body, body);
+}
+
+#[tokio::test]
+async fn biconnector_nested_errors_are_limited_to_known_v1_methods() {
+    let server = MockServer::start().await;
+    let payload = json!({"error":{"error":"ACCESS_DENIED","error_description":"private detail"}});
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({"result":payload})))
+        .mount(&server)
+        .await;
+    for (v3, name) in [
+        (true, "biconnector.connector.get"),
+        (false, "biconnector.key.get"),
+        (false, "biconnector.source.unknown"),
+        (false, "biconnector.tablex.get"),
+        (false, "crm.item.get"),
+        (false, "batch"),
+    ] {
+        let value: serde_json::Value = new(&server, v3).call_json(name, &()).await.unwrap();
+        assert_eq!(value, payload);
+    }
+}
+
+#[tokio::test]
+async fn biconnector_successes_and_other_error_shapes_stay_ordinary_data() {
+    let server = MockServer::start().await;
+    let client = new(&server, false);
+    for result in [
+        json!({"id": 17, "name": "Demo"}),
+        json!([{"error":{"error":"row","error_description":"data"}}]),
+        json!({"error":null}),
+        json!({"error":{"error":false,"error_description":"data"}}),
+        json!({"error":{"error":0}}),
+        json!({"error":{"code":"other","message":"data"}}),
+        json!({"error":"data","error_description":"data"}),
+    ] {
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"result":result})))
+            .up_to_n_times(1)
+            .mount(&server)
+            .await;
+        let value: serde_json::Value = client
+            .call_json("biconnector.dataset.get", &())
+            .await
+            .unwrap();
+        assert_eq!(value, result);
+    }
+}
+
+#[tokio::test]
+async fn booking_validation_preserves_numeric_fields_without_replaying_the_write() {
+    let s = MockServer::start().await;
+    let code = "BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION";
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(400).set_body_json(json!({
+            "error": {
+                "code": code,
+                "message": "Validation failed",
+                "validation": [
+                    {"field": 1060, "message": "Resource schedule is empty"},
+                    {"field": "slots", "message": "required"},
+                    {"field": 0}, {"field": -1}, {"field": 1.5}, {"field": true}, {}
+                ]
+            }
+        })))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let err = new(&s, true)
+        .call("booking.resource.slots.unset", &json!({"resourceId": 7}))
+        .await
+        .unwrap_err();
+    assert!(err.is_code(code));
+    let api = err.api().unwrap();
+    assert_eq!(api.http_status, 400);
+    let fields: Vec<_> = api.validation.iter().map(|v| v.field.as_str()).collect();
+    assert_eq!(fields, ["1060", "slots", "0", "-1", "", "", ""]);
+    assert_eq!(api.validation[0].message, "Resource schedule is empty");
+}
+
+#[tokio::test]
+async fn recurring_deal_server_error_is_not_replayed() {
+    let s = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(500).set_body_json(json!({
+            "error": "INTERNAL_SERVER_ERROR", "error_description": "Internal server error"
+        })))
+        .expect(1)
+        .mount(&s)
+        .await;
+    let err = new(&s, false)
+        .call("crm.deal.recurring.add", &json!({"fields": {"DEAL_ID": 7}}))
+        .await
+        .unwrap_err();
+    assert!(err.is_code("INTERNAL_SERVER_ERROR"));
+    assert_eq!(err.api().unwrap().attempt, 1);
+}
