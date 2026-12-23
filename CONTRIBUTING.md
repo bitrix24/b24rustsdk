@@ -23,33 +23,37 @@ cargo test --manifest-path .github/consumer/Cargo.toml
 
 The [workflow](.github/workflows/ci.yml) also builds every combination of typed, auth and upload features, plus test-support alone and all features, without dev dependencies on Rust 1.88 and stable. The consumer resolves dependencies separately. Only the owner-approved release may be published to crates.io. The test workflow never uploads the package.
 
-### First release of bitrix24 0.1.0
+### Publishing updates to bitrix24
 
-Run `python3 -B .github/test_release.py` with Python 3.11+ to test the
-release controls offline. Once merged, dispatch **Release bitrix24 0.1.0**
-on main in the official repository. Leave the default **verify** mode and
-confirmation blank for all rehearsals. No registry credentials are needed.
-The controls come from main, but the SDK is always built from the accepted
-f3d55a8 revision. Do not move the tag to the workflow commit.
+The crate uses Trusted Publishing for `bitrix24/b24rustsdk`, workflow
+`publish.yml`, environment `release`. Keep the action pinned by full commit
+in the workflow and the repository allowlist. No registry secret is needed.
 
-Publication requires explicit owner approval, a public repository, protected
-main and release tags, successful push CI on the annotated v0.1.0 tag, and
-a release environment restricted to main with independent required reviewers.
-Disable administrator bypass. Check the tag rulesets before approval.
-Only repository administrators may create v* tags and nobody may bypass
-the update and deletion rules. Both modes check the active rules and scope.
-GitHub does not expose bypass actors in public responses, so confirm those
-in the repository settings. Protect workflow and release script changes
-through review. Only after approval, configure CRATES_IO_PUBLISH_NEW as a
-short-lived environment secret scoped to publishing the new bitrix24 crate.
-Never use an organization or repository secret for this token. The publish
-mode requires the exact confirmation shown in the dispatch form. Review
-the dispatch SHA, tag CI and checksum before approving the environment.
+1. Merge the version change through review. Check CI on the accepted SDK
+   commit, build the locked archive with the workflow toolchain, and record
+   its SHA-256. After approval, create an annotated `v<version>` tag on
+   that commit and wait for tag CI. Never move an existing release tag.
+2. In a separate release controls PR, pin the accepted commit in the SDK
+   checkout in `.github/workflows/publish.yml` and set `SHA`, `VERSION`
+   and `DIGEST` in `.github/release.py`. Run
+   `python3 -B .github/test_release.py` with Python 3.11 or later. Check
+   that only administrators can create release tags and nobody can bypass
+   the update and deletion rules. Merge after review and successful CI.
+3. Dispatch **Release bitrix24** from protected main in **verify** mode.
+   Check the revision, successful tag CI, archive checksum and downstream
+   tests. This mode can also verify the currently published version.
+4. With explicit release approval, dispatch **publish** on the same main
+   commit. Type `publish bitrix24 <version>` with the exact version and
+   no v prefix. An independent reviewer must check the run, SHA and
+   digest before approving the main-only release environment. Keep
+   administrator bypass and self-approval disabled.
 
-Revoke the token and remove the secret after the attempt. If an upload or
-checksum check fails, inspect the registry before taking further action.
-Never retry blindly. This workflow does not create tags, GitHub Releases
-or owners. Use Trusted Publishing for subsequent versions.
+Only the publish job can request an OIDC token. It repacks without running
+dependency builds, checks the digest and release controls again, then
+uses the temporary crates.io token only for the upload. The authentication
+action revokes it in its post step. Inspect the registry before any retry.
+Already registered versions cannot be published again. The workflow does
+not create tags, GitHub Releases or owners.
 
 For a release candidate, run `python3 -B .github/verify_package.py` from a
 clean checkout with Python 3, PHP CLI and the Rust toolchain on PATH. This checks

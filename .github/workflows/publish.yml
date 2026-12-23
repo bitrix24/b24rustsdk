@@ -1,17 +1,17 @@
-name: Release bitrix24 0.1.0
-run-name: bitrix24 0.1.0 / ${{ inputs.mode }} / @${{ github.actor }}
+name: Release bitrix24
+run-name: bitrix24 / ${{ inputs.mode }} / @${{ github.actor }}
 
 on:
   workflow_dispatch:
     inputs:
       mode:
-        description: First release only
+        description: Verify or publish the reviewed release candidate
         type: choice
         options: [verify, publish]
         required: true
         default: verify
       confirmation:
-        description: 'Only for publish, type "publish bitrix24 0.1.0"'
+        description: 'Only for publish, type "publish bitrix24 <version>"'
         type: string
         required: false
 
@@ -20,7 +20,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: bitrix24-first-release
+  group: bitrix24-release
   cancel-in-progress: false
 
 env:
@@ -36,7 +36,7 @@ jobs:
       github.ref == 'refs/heads/main' &&
       (inputs.mode == 'verify' ||
        (inputs.mode == 'publish' && github.ref_protected &&
-        inputs.confirmation == 'publish bitrix24 0.1.0'))
+        inputs.confirmation != ''))
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -63,11 +63,11 @@ jobs:
         working-directory: sdk
         env:
           GH_TOKEN: ${{ github.token }}
+          CONFIRMATION: ${{ inputs.confirmation }}
           MODE: ${{ inputs.mode }}
         run: python3 -B ../controls/.github/release.py "$MODE"
       # Rehearse on a clean checkout just like the protected publish job.
-      - &dry
-        name: Rehearse publication and match the accepted archive
+      - name: Rehearse publication and match the accepted archive
         working-directory: sdk
         run: |
           cargo publish --locked --dry-run --registry crates-io
@@ -79,25 +79,36 @@ jobs:
   publish:
     needs: verify
     if: >-
-      inputs.mode == 'publish' && inputs.confirmation == 'publish bitrix24 0.1.0' &&
+      inputs.mode == 'publish' && inputs.confirmation != '' &&
       github.repository == 'bitrix24/b24rustsdk' && github.ref == 'refs/heads/main' &&
       github.ref_protected && github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: release
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
     steps:
       - *automation
       - *source
       - *setup
-      - *dry
+      # Build scripts already ran in verify, which has no OIDC permission.
+      - name: Repack without executing dependency builds
+        working-directory: sdk
+        run: |
+          cargo publish --locked --dry-run --no-verify --registry crates-io
+          python3 -B ../controls/.github/release.py checksum
       - *gate
-      - name: First publication only
+      - name: Exchange the GitHub OIDC identity for a temporary crates.io token
+        id: auth
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+      - name: Publish the verified version
         working-directory: sdk
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CRATES_IO_PUBLISH_NEW }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
         run: |
           test -n "$CARGO_REGISTRY_TOKEN"
-          # The token-free dry run above already built and verified this archive.
           cargo publish --locked --no-verify --registry crates-io
       - name: Compare the registry checksum
         run: python3 -B controls/.github/release.py published
