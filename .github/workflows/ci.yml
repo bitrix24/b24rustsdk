@@ -52,6 +52,8 @@ jobs:
           cargo +stable fmt --manifest-path .github/consumer/Cargo.toml --check
           cargo +stable check --manifest-path .github/consumer/Cargo.toml
           cargo +stable test --manifest-path .github/consumer/Cargo.toml
+          cargo +stable fmt --manifest-path examples/lead-address-search/Cargo.toml --check
+          cargo +stable test --locked --manifest-path examples/lead-address-search/Cargo.toml
           git diff --exit-code
       - name: Verify release candidate and test the unpacked crate
         if: runner.os == 'Linux' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))

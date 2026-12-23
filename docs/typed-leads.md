@@ -41,6 +41,41 @@ async fn first_page(client: &Client) -> Result<Vec<Lead>> {
 
 У `Lead` пропущенные поля и JSON `null` дают `None`. Значения `false`, ноль и пустые списки сохраняются. При `select: Some(vec![])` строка может прийти как `[]`. Полный JSON записи, включая связанные объекты и пользовательские поля, остаётся в `raw`. Он может содержать персональные данные. Не выводите его в журнал.
 
+## Найти лиды по части адреса
+
+Поиск по маске доступен с версии 0.1.0. Передайте в `filter` условие с оператором `like` и полем адреса лида, например `address.city`. Регистр букв не учитывается.
+
+| Маска | Что найдёт |
+| --- | --- |
+| `Бор%` | «Бор» и «Борисоглебск», но не «Сосновый Бор» |
+| `%бор` | «Бор» и «Сосновый Бор» |
+| `Тест_1` | «ТестА1» и «Тест_1»: `_` заменяет ровно один символ |
+| `Тест\_1` | Только «Тест_1»: `\` отменяет особое значение `%`, `_` и `\` |
+| `%` | Все лиды, в том числе без адреса |
+
+```no_run
+use bitrix24::{Client, Id, Result};
+use bitrix24::typed::restv3::ListParams;
+use serde_json::json;
+
+async fn find_by_city(client: &Client, mask: &str, ids: &[u64]) -> Result<Vec<Id>> {
+    let leads = client.crm().lead_list(&ListParams {
+        select: Some(vec!["id".into()]),
+        filter: Some(vec![json!(["id", "in", ids]), json!(["address.city", "like", mask])]),
+        ..Default::default()
+    }).await?;
+    Ok(leads.into_iter().filter_map(|lead| lead.id).collect())
+}
+```
+
+- Для [полей адреса](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-lead.html) доступны операторы `=`, `!=`, `in` и `like`. У остальных полей лида, включая `title`, оператора `like` [нет](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html).
+- На запрещённое поле, оператор или пустую маску портал отвечает HTTP 400. SDK возвращает `Error::Api` с кодом портала и не повторяет запрос без фильтра. Для `like` по `title` это `BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION`, для пустой маски — `BITRIX_REST_V3_EXCEPTION_INVALIDFILTEREXCEPTION`.
+- SDK передаёт маску без изменений. Если текст вводит пользователь, поставьте `\` перед каждым `\`, `%` и `_`, иначе они сработают как часть маски.
+- Вебхуку или приложению нужен скоуп `crm`. В ответ попадают только лиды, которые может читать пользователь, от чьего имени идёт запрос.
+- Если в CRM [выключены лиды](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/lead-mode/index.html), любой метод `crm.lead.*` из этого раздела возвращает HTTP 403 с кодом `BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION`, даже для администратора.
+
+Готовый проект с зависимостью из crates.io лежит в [examples/lead-address-search](https://github.com/bitrix24/b24rustsdk/tree/main/examples/lead-address-search).
+
 ## Создать и изменить лид
 
 В [справочнике полей лида](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-lead.html) перечислены доступные для записи поля. Для стадии используйте `stageId`, для группы стадии при чтении — `stageSemanticId`. Поля `closed` и `taxValue` недоступны в `get` и `list`. Поле `companyTitle` задаёт текст в карточке, а `companyId` связывает лид с компанией CRM.
