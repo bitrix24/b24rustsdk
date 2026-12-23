@@ -24,7 +24,7 @@ use bitrix24::typed::requisite_userfields::{Filter, Label, ListParams, Order, So
 # use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
 # use serde_json::json;
 # let server = MockServer::start().await;
-# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().no_proxy().build()?;
 # for (action, body) in [
 #     ("list", json!({"result":[{"ID":"17","FIELD_NAME":"UF_CRM_GRADE","EDIT_FORM_LABEL":"Вид"}],"total":1})),
 #     ("get", json!({"result":{"ID":17,"EDIT_FORM_LABEL":{"ru":"Вид","en":"Grade"}}})),
@@ -82,7 +82,7 @@ use bitrix24::typed::requisite_userfields::{EnumValue, FieldValues, YesNo};
 # use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
 # use serde_json::json;
 # let server = MockServer::start().await;
-# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().no_proxy().build()?;
 # for (action, value) in [("add", json!(17)), ("update", json!(true)), ("delete", json!(true))] {
 #     Mock::given(path(format!("/rest/1/test/crm.requisite.userfield.{action}.json")))
 #         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"result":value}))).expect(1).mount(&server).await;

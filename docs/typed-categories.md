@@ -31,7 +31,7 @@ async fn menu(client: &Client, kind: EntityTypeId) -> Result<ListResult> {
 }
 ```
 
-- Список содержит все доступные пользователю воронки без постраничной навигации. Для точного поиска по коду задайте `filter: Some(Filter { code: "CATALOG_CONTRACTOR_CONTACT".into() })` у `ListParams` для `EntityTypeId::CONTACT`. В режиме меню доступен счётчик `counter`.
+- Список содержит все доступные пользователю воронки без постраничной навигации. Для точного поиска по коду задайте `filter: Some(Filter::new("CATALOG_CONTRACTOR_CONTACT"))` у `ListParams` для `EntityTypeId::CONTACT`. В режиме меню доступен счётчик `counter`.
 - Пустой массив `categories` даёт пустой вектор. Отсутствующий `total` даёт `None`, ноль даёт `Some(0)`. SDK принимает идентификаторы и `total` как числа и десятичные строки.
 - В `Category` и `Field` отсутствующие поля и JSON `null` дают `None`. В ответе `isDefault` и `isSystem` используют строки `Y` и `N`, в SDK это `YesNo`. Описания полей содержат логические признаки, например `is_read_only: Some(false)`. Исходный JSON записи с дополнительными полями остаётся в `raw`. Не выводите его в журнал.
 - Общая воронка сделок, контактов и компаний имеет ID `0`. Для `get` и `update` ID в ответе должен совпасть с запрошенным. Для `add` SDK требует положительный ID. Если ответ содержит `entityTypeId`, SDK проверяет его совпадение с запросом.

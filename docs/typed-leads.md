@@ -22,8 +22,8 @@ use serde_json::json;
 
 async fn details(client: &Client, id: Id) -> Result<Lead> {
     client.crm().lead_get(&GetParams {
-        id,
         select: Some(vec!["id".into(), "title".into(), "assignedBy.firstName".into()]),
+        ..GetParams::new(id)
     }).await
 }
 
@@ -32,7 +32,7 @@ async fn first_page(client: &Client) -> Result<Vec<Lead>> {
         select: Some(vec!["id".into(), "title".into(), "stageId".into()]),
         filter: Some(vec![json!(["stageId", "=", "NEW"])]),
         order: Order(vec![Sort::desc("createdTime"), Sort::asc("id")]),
-        pagination: Some(Pagination { page: Some(1), limit: Some(50), offset: None }),
+        pagination: Some(Pagination { page: Some(1), limit: Some(50), ..Default::default() }),
     }).await
 }
 ```

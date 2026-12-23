@@ -17,7 +17,7 @@ async fn check_recipe() {
     let server = MockServer::start().await;
     let client = Client::builder(format!("{}/rest/1/test/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .timeout(Duration::from_millis(500))
         .build()
         .unwrap();
@@ -47,7 +47,7 @@ async fn check_recipe() {
     let mut confirmed = Vec::new();
     let error = run(&client, &batch, &mut confirmed).await.unwrap_err();
     assert!(
-        matches!(error, RunError::Sdk(Error::Chunked { chunk: 0, partial, source })
+        matches!(error, RunError::Sdk(Error::Chunked { chunk: 0, partial, source, .. })
         if matches!(*source, Error::Protocol(_)) && !partial.has_errors())
     );
     assert_eq!(confirmed, saved);
@@ -103,8 +103,7 @@ async fn check_recipe() {
             RunError::Sdk(Error::Chunked {
                 chunk: 1,
                 partial,
-                source,
-            }) if timeout => {
+                source, .. }) if timeout => {
                 assert!(matches!(*source, Error::Transport { .. }));
                 (
                     *partial,

@@ -19,7 +19,8 @@ pub mod codes {
 }
 
 /// One entry of the REST 3.0 `error.validation` array.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ValidationError {
     /// Request field reported by the portal.
     pub field: String,
@@ -29,6 +30,7 @@ pub struct ValidationError {
 
 /// An error the portal reported: a code in the body, or a bare HTTP failure.
 #[derive(Clone, Default)]
+#[non_exhaustive]
 pub struct ApiError {
     /// REST method, or command method for a batch sub-error.
     pub method: String,
@@ -79,6 +81,7 @@ impl std::error::Error for ApiError {}
 /// contain payload values and is deliberately excluded from the error chain.
 #[derive(Debug, thiserror::Error)]
 #[error("{category:?} at line {line} column {column}")]
+#[non_exhaustive]
 pub struct DecodeError {
     /// JSON error class without the original message or input values.
     pub category: serde_json::error::Category,
@@ -98,9 +101,48 @@ impl From<serde_json::Error> for DecodeError {
     }
 }
 
+/// Why an HTTP attempt failed. The request URL is removed from every message.
+pub struct TransportError(reqwest::Error);
+
+impl TransportError {
+    pub(crate) fn new(source: reqwest::Error) -> Self {
+        Self(source.without_url())
+    }
+
+    /// The attempt exceeded a timeout. The portal may have run the method,
+    /// unless [Self::is_connect] is true as well.
+    pub fn is_timeout(&self) -> bool {
+        self.0.is_timeout()
+    }
+
+    /// The connection was not established, so the portal received nothing. This
+    /// includes an expired [crate::ClientBuilder::connect_timeout].
+    pub fn is_connect(&self) -> bool {
+        self.0.is_connect()
+    }
+}
+
+impl fmt::Display for TransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.0, f)
+    }
+}
+
+impl fmt::Debug for TransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(&self.0, f)
+    }
+}
+
+impl std::error::Error for TransportError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        self.0.source()
+    }
+}
+
 /// Everything the SDK can fail with.
 ///
-/// Transport errors carry the reqwest error with its URL removed: the URL of a
+/// Transport errors carry the cause with its URL removed: the URL of a
 /// webhook holds its secret, so it must never reach a log through `Display`.
 #[derive(Debug, thiserror::Error)]
 #[non_exhaustive]
@@ -117,6 +159,7 @@ pub enum Error {
     /// Overall REST call deadline expired. A write may have taken effect.
     /// The attempt count excludes OAuth exchanges and is zero before send.
     #[error("bitrix24: {method}: call timed out (REST attempts: {attempts})")]
+    #[non_exhaustive]
     CallTimeout {
         /// REST method whose deadline elapsed.
         method: String,
@@ -126,16 +169,18 @@ pub enum Error {
 
     /// A transport failure with an uncertain server-side outcome.
     #[error("bitrix24: request {method} failed: {source}")]
+    #[non_exhaustive]
     Transport {
         /// Name of the method being sent.
         method: String,
         /// Underlying request error with the request URL removed.
         #[source]
-        source: reqwest::Error,
+        source: TransportError,
     },
 
     /// The SDK could not decode the server response.
     #[error("bitrix24: {method}: response did not decode: {source}")]
+    #[non_exhaustive]
     Decode {
         /// Method whose response failed to decode.
         method: String,
@@ -165,6 +210,7 @@ pub enum Error {
     /// One batch chunk failed. Inspect `partial` for confirmed IDs,
     /// unknown outcomes, and commands that were never sent.
     #[error("bitrix24: chunked batch stopped at chunk {chunk}: {source}")]
+    #[non_exhaustive]
     Chunked {
         /// Zero-based index of the chunk that stopped execution.
         chunk: usize,
@@ -179,6 +225,7 @@ pub enum Error {
     /// outcome, so `partial` marks every command `Unknown` once a request was
     /// attempted, or `NotSent` when it failed earlier. Reconcile before replay.
     #[error("bitrix24: REST v3 batch failed: {source}")]
+    #[non_exhaustive]
     BatchV3 {
         /// Command states in submission order.
         partial: Box<crate::BatchV3Result>,
@@ -201,6 +248,7 @@ pub enum Error {
 
     /// The cursor did not advance or an empty page advertised a continuation.
     #[error("bitrix24: {method}: the cursor did not move (next={next})")]
+    #[non_exhaustive]
     CursorStalled {
         /// Method being paginated.
         method: String,
@@ -210,6 +258,7 @@ pub enum Error {
 
     /// Pagination could not locate the expected rows in the response.
     #[error("bitrix24: {method}: no row array in result")]
+    #[non_exhaustive]
     NoRows {
         /// Method whose response did not contain rows.
         method: String,

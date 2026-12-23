@@ -28,7 +28,7 @@ use serde_json::json;
 # async fn main() -> bitrix24::Result<()> {
 # use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
 # let server = MockServer::start().await;
-# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().no_proxy().build()?;
 # for (action, body) in [
 #     ("countries", json!({"result":[{"ID":"1","CODE":"RU","TITLE":"Россия"}]})),
 #     ("fields", json!({"result":{"COUNTRY_ID":{"type":"integer","isImmutable":true}}})),
@@ -79,7 +79,7 @@ use bitrix24::typed::requisite_presets::{PresetFields, YesNo};
 # async fn main() -> bitrix24::Result<()> {
 # use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
 # let server = MockServer::start().await;
-# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+# let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().no_proxy().build()?;
 # for (action, value) in [("add", "41"), ("update", "false"), ("delete", "true")] {
 #     Mock::given(path(format!("/rest/1/test/crm.requisite.preset.{action}.json")))
 #         .respond_with(ResponseTemplate::new(200).set_body_raw(format!(r#"{{"result":{value}}}"#), "application/json")).expect(1).mount(&server).await;

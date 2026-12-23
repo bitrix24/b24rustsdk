@@ -41,6 +41,7 @@ record! {
 
 /// The codes that can still be added to a preset, in server order.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct AvailableFields {
     /// Standard and custom requisite field codes.
     pub codes: Vec<String>,

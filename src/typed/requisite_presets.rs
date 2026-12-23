@@ -52,6 +52,7 @@ record! {
 
 /// One page in server order, with pagination from the outer REST envelope.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Presets in the requested projection.
     pub presets: Vec<Preset>,

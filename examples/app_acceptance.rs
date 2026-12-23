@@ -314,7 +314,7 @@ impl App {
                 })?;
                 println!("PASS L4 uninstall, local grant removed");
             }
-            EventKind::Other => {
+            _ => {
                 if !event.event.eq_ignore_ascii_case("ONAPPTEST") {
                     return Err("unexpected event");
                 }

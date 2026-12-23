@@ -88,12 +88,12 @@ use bitrix24::typed::product_rows::{Owner, ProductRow, ProductRowFields, SetRow}
 async fn replace_all(client: &Client, owner: &Owner) -> Result<Vec<ProductRow>> {
     let rows = [SetRow {
         id: Some(Id(31)),
-        fields: ProductRowFields {
+        ..SetRow::new(ProductRowFields {
             product_id: Some(Id(7)),
             quantity: Some("2".parse()?),
             price: Some("99.90".parse()?),
             ..Default::default()
-        },
+        })
     }];
     client.product_rows().set(owner, &rows).await
 }

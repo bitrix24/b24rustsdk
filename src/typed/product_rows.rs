@@ -232,6 +232,7 @@ impl ListParams {
 
 /// One page with metadata from the top-level REST envelope.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Matching rows in server order.
     pub product_rows: Vec<ProductRow>,
@@ -312,6 +313,13 @@ pub struct SetRow {
     /// Values to save, at the same level as the optional ID.
     #[serde(flatten)]
     pub fields: ProductRowFields,
+}
+
+impl SetRow {
+    /// A new row. Set `id` to preserve an existing one.
+    pub fn new(fields: ProductRowFields) -> Self {
+        Self { id: None, fields }
+    }
 }
 
 // Read the named member without losing duplicate keys or rounding decimals.

@@ -1,5 +1,32 @@
 # Change log
 
+## Unreleased
+
+This release prepares the public API for 1.0. After 1.0, responses, errors and request types can grow without a new major version.
+
+- `ClientBuilder` has its own settings: `proxy`, `no_proxy`, `add_root_certificate_pem`, `pool_max_idle_per_host` and `pool_idle_timeout`. They replace `http_builder`, so the SDK no longer dictates the reqwest version of your application.
+- `Error::Transport` carries `TransportError` with `is_timeout` and `is_connect`.
+- Responses, errors and most enums are `non_exhaustive`.
+- An unknown event delivery mode, numerator reset period or preset field kind decodes as `Unknown` instead of failing the whole response. The original value stays in `raw`.
+- `Subscription::offline` and `offline_for_connector` build offline subscriptions. `TokenSet`, `Installation` and `ValidationError` implement `Default`.
+- Added constructors for `FieldValueInput`, `SetRow`, `RelationInput`, `SettingsInput`, `BindOptions`, `tasks::AddParams` and `categories::Filter`.
+
+### Migration from 0.1
+
+| 0.1 | 0.2 |
+| --- | --- |
+| `.http_builder(reqwest::Client::builder().no_proxy())` | `.no_proxy()` |
+| `.http_builder(...)` with an HTTP proxy, root certificates or pool limits | The `ClientBuilder` methods listed above. Other reqwest settings, such as SOCKS proxies, client certificates or a custom DNS resolver, have no replacement yet |
+| A proxy URL that reqwest cannot use, ignored without an error | `build` returns `Error::Params` |
+| `reqwest::Error` in `Error::Transport` | `TransportError`. The remaining details are in its message and `source()` |
+| `Error::Chunked { chunk, partial, source }` | `Error::Chunked { chunk, partial, source, .. }`, likewise for other variants with named fields |
+| `let ListResult { items, next, total } = page` and other exhaustive response patterns | Add `..` |
+| Exhaustive `match` on `CmdState`, `EventKind`, `YesNo` and other extendable enums | Add a `_` arm |
+| `Subscription::Online { .. }` and `Subscription::Offline { .. }` literals | `Subscription::online`, `online_for_user`, `offline` or `offline_for_connector` |
+| Struct literals for `ApiError` and `ValidationError`, for example in tests | Start with `default()` and assign fields |
+| Struct literals for responses, for example in tests | Decode a record from JSON. Get list pages and other method results from the [local test portal](docs/test-portal.md). Only `Verifier` creates `AppInfo`, so pass the fields you need to the code under test |
+| Building `Error::CallTimeout`, `Transport` and other variants with named fields | Only the SDK builds them. For tests, a zero `with_call_timeout` gives `CallTimeout` and a closed loopback port gives `Transport` |
+
 ## 0.1.0
 
 First release. See [support in 0.1.0](README.md#support-in-010).
@@ -18,12 +45,12 @@ First release. See [support in 0.1.0](README.md#support-in-010).
 | Spike | 0.1 |
 | --- | --- |
 | Rust 1.75 declared | Rust 1.88 minimum with the checked-in lock file |
-| `http_client` | Supply a reqwest builder via `http_builder`. SDK applies timeouts and disables redirects |
+| `http_client` | `http_builder` in 0.1, replaced by `ClientBuilder` settings in 0.2. SDK applies timeouts and disables redirects |
 | Local HTTP | Explicit `allow_http_loopback()` for mock servers. Portal URLs require HTTPS |
 | Batch references | Enable `batch.halt = true` and keep dependencies within a single chunk |
 | Batch request failure | Match `Error::Chunked` for both single and chunked requests. Inspect the source and confirmed partial results |
 | `Error::Api(ApiError)` | `Error::Api(Box<ApiError>)` keeps the result type small. Access the details through `error.api()` |
-| Struct literals for `ApiError` | Supply `method`, `attempt` and `retry_after`, or use struct update syntax as below |
+| Struct literals for `ApiError` | Supply `method`, `attempt` and `retry_after`, or start with `ApiError::default()` as below |
 | Serde error text | `DecodeError` provides category and position without exposing values |
 
 For a synthetic REST error in application tests, the new fields have defaults.
@@ -32,14 +59,11 @@ Use `Error::from` to construct the boxed variant.
 ```rust
 use bitrix24::{ApiError, Error};
 
-let error = Error::from(ApiError {
-    code: "ACCESS_DENIED".into(),
-    description: "Example".into(),
-    http_status: 403,
-    validation: Vec::new(),
-    raw_body: String::new(),
-    ..ApiError::default()
-});
+let mut api = ApiError::default();
+api.code = "ACCESS_DENIED".into();
+api.description = "Example".into();
+api.http_status = 403;
+let error = Error::from(api);
 let details = error.api().unwrap();
 assert_eq!(details.code, "ACCESS_DENIED");
 assert_eq!(details.method, "");

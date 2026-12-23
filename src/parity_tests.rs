@@ -238,7 +238,7 @@ async fn webhook_contracts_match_go() {
     let server = MockServer::start().await;
     let client = |base: &str| {
         Client::builder(format!("{}{base}", server.uri()))
-            .http_builder(reqwest::Client::builder().no_proxy())
+            .no_proxy()
             .allow_http_loopback()
             .retry(retry())
             .build()

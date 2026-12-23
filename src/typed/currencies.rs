@@ -152,6 +152,7 @@ fn serialize_order<S: Serializer>(order: &Order, s: S) -> Result<S::Ok, S::Error
 
 /// All currencies and the portal's count, if present.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Rows in response order.
     pub currencies: Vec<Currency>,

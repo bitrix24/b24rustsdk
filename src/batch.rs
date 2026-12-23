@@ -323,6 +323,7 @@ fn check_refs(mut value: &str, halt: bool, earlier: &[Cmd]) -> Result<()> {
 
 /// What the response establishes about a command in the original plan.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CmdState {
     /// The server returned a value, including explicit JSON null.
     Success,

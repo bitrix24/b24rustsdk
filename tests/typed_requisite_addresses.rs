@@ -22,7 +22,7 @@ const KEY: AddressId = AddressId {
 fn client(server: &MockServer, base: &str) -> Client {
     Client::builder(format!("{}{base}", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 2,
             base_delay: Duration::ZERO,

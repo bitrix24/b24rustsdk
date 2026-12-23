@@ -41,7 +41,7 @@ async fn only_the_request_path_changes() {
     let session = Session::load(auth(&server), store.clone()).await.unwrap();
     let builder: crate::ClientBuilder = RestClient::session_v3_builder(session.clone());
     let v3 = builder
-        .http_builder(reqwest::Client::builder())
+        .no_proxy()
         .connect_timeout(Duration::from_secs(2))
         .timeout(Duration::from_secs(5))
         .build()

@@ -105,6 +105,7 @@ record! {
 
 /// The `method.get` result for one REST method name.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MethodInfo {
     /// `isExisting`: the portal knows the method.
     pub exists: bool,

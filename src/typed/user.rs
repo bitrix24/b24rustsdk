@@ -40,6 +40,7 @@ record! {
 /// Photo size requested in `user.get` or `user.search`.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ImageResize {
     /// Small photo.
     Small,
@@ -78,6 +79,7 @@ pub struct GetParams {
 /// Account types accepted by the `USER_TYPE` search filter.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum UserType {
     /// Company employee.
     Employee,
@@ -114,6 +116,7 @@ impl Serialize for SearchFields {
 
 /// Choose free text or individual search fields for `FILTER`.
 #[derive(Clone, Serialize)]
+#[non_exhaustive]
 pub enum SearchFilter {
     /// Search across names, position and department with just `FIND`.
     #[serde(rename = "FIND")]
@@ -161,6 +164,7 @@ impl SearchParams {
 
 /// A single page of users with the v1 envelope's paging metadata.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct GetResult {
     /// Matching users in server order.
     pub users: Vec<User>,

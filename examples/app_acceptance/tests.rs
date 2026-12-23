@@ -354,7 +354,7 @@ async fn explicit_v3_probe_only_selects_one_id() {
     };
     let server = MockServer::start().await;
     let client = Client::builder(format!("{}/rest/api/1/test/", server.uri()))
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .allow_http_loopback()
         .build()
         .unwrap();

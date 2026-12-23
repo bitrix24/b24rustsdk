@@ -253,6 +253,7 @@ fn check_filter(key: &str, value: &Value) -> Result<()> {
 
 /// Addresses and metadata from one REST v1 page.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Rows in server order, directly from `result`.
     pub addresses: Vec<Address>,

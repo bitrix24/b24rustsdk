@@ -39,6 +39,13 @@ pub struct Filter {
     pub code: String,
 }
 
+impl Filter {
+    /// Match this exact code.
+    pub fn new(code: impl Into<String>) -> Self {
+        Self { code: code.into() }
+    }
+}
+
 /// Request the full list of accessible pipelines for one CRM entity type.
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -66,6 +73,7 @@ impl ListParams {
 
 /// The unpaginated result of `crm.category.list`.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Matching categories in server order.
     pub categories: Vec<Category>,

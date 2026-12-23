@@ -76,10 +76,43 @@ impl fmt::Debug for Client {
     }
 }
 
+enum Proxy {
+    System,
+    Direct,
+    Url(String),
+}
+
+/// The HTTP library silently connects directly when it cannot use a proxy URL,
+/// so accept only what it is known to understand.
+fn proxy_url(input: &str) -> Option<url::Url> {
+    let input = input.trim();
+    let url = if input.contains("://") {
+        url::Url::parse(input)
+    } else {
+        url::Url::parse(&format!("http://{input}"))
+    }
+    .ok()?;
+    let host = match url.host()? {
+        url::Host::Domain(name) => name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'.' | b'_')),
+        url::Host::Ipv4(_) | url::Host::Ipv6(_) => true,
+    };
+    let valid = matches!(url.scheme(), "http" | "https")
+        && host
+        && url.path() == "/"
+        && url.query().is_none()
+        && url.fragment().is_none();
+    valid.then_some(url)
+}
+
 /// Builder for [`Client`].
 pub struct ClientBuilder {
     base: String,
-    http: Option<reqwest::ClientBuilder>,
+    proxy: Proxy,
+    roots: Vec<Vec<u8>>,
+    pool_max_idle: Option<usize>,
+    pool_idle_timeout: Option<Duration>,
     retry: Retry,
     timeout: Option<Duration>,
     connect_timeout: Duration,
@@ -91,16 +124,51 @@ pub struct ClientBuilder {
 }
 
 impl ClientBuilder {
-    /// Use a preconfigured reqwest builder (proxy, TLS roots, pool settings).
+    /// Send all REST calls through this proxy instead of the one configured
+    /// in the environment. Accepts `http` and `https` proxies, not SOCKS. The
+    /// URL may carry credentials but no path. [Self::build] reports a URL it
+    /// cannot use without repeating it. Overrides an earlier [Self::no_proxy].
     ///
-    /// The default pool does not cap connections: every call running at the
-    /// same time opens its own HTTP/1.1 connection to the portal and keeps it
+    /// OAuth token exchange and `app.info` checks use their own connections
+    /// and keep following the environment.
+    pub fn proxy(mut self, url: impl Into<String>) -> Self {
+        self.proxy = Proxy::Url(url.into());
+        self
+    }
+
+    /// Connect directly, ignoring proxy settings from the environment and an
+    /// earlier [Self::proxy].
+    pub fn no_proxy(mut self) -> Self {
+        self.proxy = Proxy::Direct;
+        self
+    }
+
+    /// Trust the PEM certificates in addition to the built-in roots, for
+    /// example for an on-premises portal with a private authority. Accepts a
+    /// bundle and can be called repeatedly. [Self::build] reports invalid PEM.
+    pub fn add_root_certificate_pem(mut self, pem: impl AsRef<[u8]>) -> Self {
+        self.roots.push(pem.as_ref().to_vec());
+        self
+    }
+
+    /// Limit idle connections kept for reuse. Zero disables reuse.
+    ///
+    /// This does not cap connections: every call running at the same time
+    /// opens its own HTTP/1.1 connection to the portal and by default keeps it
     /// idle for 90 seconds afterwards. When fanning out many calls to one
     /// portal, bound the concurrency yourself (for example with a
-    /// `tokio::sync::Semaphore`), and consider
-    /// `reqwest::ClientBuilder::pool_max_idle_per_host` here.
-    pub fn http_builder(mut self, http: reqwest::ClientBuilder) -> Self {
-        self.http = Some(http);
+    /// `tokio::sync::Semaphore`).
+    pub fn pool_max_idle_per_host(mut self, max: usize) -> Self {
+        self.pool_max_idle = Some(max);
+        self
+    }
+
+    /// How long an idle connection is kept for reuse, default 90 seconds.
+    /// `None` keeps it until the portal closes it.
+    pub fn pool_idle_timeout(mut self, timeout: impl Into<Option<Duration>>) -> Self {
+        // The HTTP library adds the value to the current time and panics on overflow.
+        const CENTURY: Duration = Duration::from_secs(100 * 365 * 24 * 60 * 60);
+        self.pool_idle_timeout = timeout.into().filter(|t| *t < CENTURY);
         self
     }
 
@@ -143,16 +211,48 @@ impl ClientBuilder {
         } else {
             endpoint
         };
-        let http = self
-            .http
-            .unwrap_or_else(reqwest::Client::builder)
+        let mut http = reqwest::Client::builder();
+        // Neither message may repeat the input: a proxy URL can hold a password.
+        match self.proxy {
+            Proxy::System => {}
+            Proxy::Direct => http = http.no_proxy(),
+            Proxy::Url(url) => {
+                let invalid = || Error::Params("invalid proxy URL".into());
+                let url = proxy_url(&url).ok_or_else(invalid)?;
+                let proxy = reqwest::Proxy::all(url).map_err(|_| invalid())?;
+                http = http.proxy(proxy);
+            }
+        }
+        for pem in &self.roots {
+            let invalid = || Error::Params("invalid root certificate PEM".into());
+            let bundle = reqwest::Certificate::from_pem_bundle(pem).map_err(|_| invalid())?;
+            if bundle.is_empty() {
+                return Err(invalid());
+            }
+            for certificate in bundle {
+                http = http.add_root_certificate(certificate);
+            }
+        }
+        if let Some(max) = self.pool_max_idle {
+            http = http.pool_max_idle_per_host(max);
+        }
+        let custom_roots = !self.roots.is_empty();
+        let http = http
             .user_agent(concat!("b24-rs/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(self.connect_timeout)
             .timeout(self.timeout.unwrap_or(Duration::from_secs(90)))
+            .pool_idle_timeout(self.pool_idle_timeout)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .build()
-            .map_err(|_| Error::Url("cannot build HTTP client".into()))?;
+            .map_err(|_| {
+                // Certificate contents are only checked here.
+                if custom_roots {
+                    Error::Params("cannot build HTTP client with these root certificates".into())
+                } else {
+                    Error::Url("cannot build HTTP client".into())
+                }
+            })?;
         Ok(Client {
             call_timeout: None,
             inner: Arc::new(Inner {
@@ -192,7 +292,10 @@ impl Client {
     pub fn builder(base_url: impl Into<String>) -> ClientBuilder {
         ClientBuilder {
             base: base_url.into(),
-            http: None,
+            proxy: Proxy::System,
+            roots: Vec::new(),
+            pool_max_idle: None,
+            pool_idle_timeout: Some(Duration::from_secs(90)),
             retry: Retry::default(),
             timeout: None,
             connect_timeout: Duration::from_secs(10),
@@ -346,10 +449,7 @@ mod tests {
         // Only the REST side uses HTTP, exclusively on this loopback server.
         let mut builder = Client::session_builder(session).allow_http_loopback();
         builder.base = format!("{}/rest/", server.uri());
-        let client = builder
-            .http_builder(reqwest::Client::builder().no_proxy())
-            .build()
-            .unwrap();
+        let client = builder.no_proxy().build().unwrap();
         let short = client.with_call_timeout(Duration::from_millis(500));
         assert!(Arc::ptr_eq(&short.inner, &client.inner));
 
