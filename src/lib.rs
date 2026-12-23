@@ -20,7 +20,11 @@
 //! - fields to responses and errors, and variants to the enums marked
 //!   `non_exhaustive`. Match them with `..` and a `_` arm;
 //! - optional fields to request types. Finish their literals with
-//!   `..Default::default()` or `..Type::new(...)`.
+//!   `..Default::default()` or `..Type::new(...)` and patterns with `..`.
+//!
+//! Request types are not `non_exhaustive`, so the compiler also accepts code
+//! that lists every field. The compatibility guarantee does not cover such
+//! code: it can stop compiling after a minor update.
 //!
 //! ```
 //! # #[cfg(feature = "typed")] {

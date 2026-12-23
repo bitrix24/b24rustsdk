@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-This release prepares the public API for 1.0. After 1.0, responses, errors and request types can grow without a new major version.
+This release prepares the public API for 1.0. After 1.0, minor releases may add fields to responses and errors, values to most enums, and optional fields to request types.
+
+Request types still accept struct literals, so the guarantee for them covers only literals that end with `..Default::default()` or `..Type::new(...)` and patterns that end with `..`. Code that lists every field of a request type can stop compiling after a minor update.
 
 - `ClientBuilder` has its own settings: `proxy`, `no_proxy`, `add_root_certificate_pem`, `pool_max_idle_per_host` and `pool_idle_timeout`. They replace `http_builder`, so the SDK no longer dictates the reqwest version of your application.
 - `Error::Transport` carries `TransportError` with `is_timeout` and `is_connect`.

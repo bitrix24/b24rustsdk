@@ -1,8 +1,8 @@
 //! Keeps the public API extendable within one major version.
 //!
 //! Responses and errors are `non_exhaustive`: the portal adds fields. Request
-//! types listed here stay open for struct literals, so callers must finish them
-//! with `..Default::default()` or `..Type::new(...)`.
+//! types listed here stay open for struct literals. The guarantee covers only
+//! callers that finish them with `..Default::default()` or `..Type::new(...)`.
 //!
 //! This reads source text, so it catches ordinary slips, not every possible
 //! leak. Compare the rustdoc output of two versions before a release.
