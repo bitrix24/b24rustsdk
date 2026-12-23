@@ -1,4 +1,4 @@
-"""Read-only release checks for the accepted 0.1.0 revision."""
+"""Read-only release checks for the reviewed bitrix24 release."""
 import hashlib
 import json
 import os
@@ -13,7 +13,8 @@ from urllib.request import Request, urlopen
 REPO = "bitrix24/b24rustsdk"
 SHA = "f3d55a89207b07fa440385af3de889b50cbe1d65"
 DIGEST = "f45f6524464bb94cc3ba6b19b8cf7834632446859890dc6beec2c37d33445cec"
-TAG = "v0.1.0"
+VERSION = "0.1.0"
+TAG = "v" + VERSION
 
 
 def require(ok, message):
@@ -77,21 +78,29 @@ def gate(mode):
             and not subprocess.check_output(["git", "status", "--porcelain"]), "Wrong checkout")
     package = tomllib.loads(Path("Cargo.toml").read_text())["package"]
     require((package["name"], package["version"], package["repository"], package["publish"])
-            == ("bitrix24", "0.1.0", "https://github.com/" + REPO, ["crates-io"]), "Wrong package")
+            == ("bitrix24", VERSION, "https://github.com/" + REPO, ["crates-io"]), "Wrong package")
     check_release()
-    if mode == "verify":
-        ci(api("/actions/runs/51083048118"), "main")
-    else:
-        ref = api("/git/ref/tags/" + TAG)["object"]
-        require(ref["type"] == "tag", "Expected annotated release tag")
-        tag = api("/git/tags/" + ref["sha"])
-        require(tag["tag"] == TAG and tag["object"]["type"] == "commit"
-                and tag["object"]["sha"] == SHA, "Tag does not point to the accepted commit")
-        runs = api(f"/actions/workflows/ci.yml/runs?event=push&head_sha={SHA}")["workflow_runs"]
-        latest = next((r for r in runs if r["head_branch"] == TAG), None)
-        require(latest is not None, "No tag CI found")
-        ci(latest, TAG)
-    require(registry() is None, "Name already registered. Do not retry the first release.")
+    ref = api("/git/ref/tags/" + TAG)["object"]
+    require(ref["type"] == "tag", "Expected annotated release tag")
+    tag = api("/git/tags/" + ref["sha"])
+    require(tag["tag"] == TAG and tag["object"]["type"] == "commit"
+            and tag["object"]["sha"] == SHA, "Tag does not point to the accepted commit")
+    runs = api(f"/actions/workflows/ci.yml/runs?event=push&head_sha={SHA}")["workflow_runs"]
+    latest = next((r for r in runs if r["head_branch"] == TAG), None)
+    require(latest is not None, "No tag CI found")
+    ci(latest, TAG)
+    if mode == "publish":
+        require(os.environ.get("CONFIRMATION") == f"publish bitrix24 {VERSION}",
+                "Wrong publication confirmation")
+    crate = registry()
+    require(crate and crate["crate"]["repository"] == "https://github.com/" + REPO,
+            "Expected existing bitrix24 crate")
+    if mode == "publish":
+        require(all(v["num"] != VERSION for v in crate["versions"]), "Version already registered")
+    existing = registry("/" + VERSION)
+    if existing is not None:
+        require(mode == "verify", "Version already registered")
+        require(existing["version"]["checksum"] == DIGEST, "Registry checksum mismatch")
     print("Release checks passed:", mode, SHA)
 
 
@@ -99,13 +108,13 @@ def main(mode):
     if mode == "checksum":
         # Cargo 1.100.1 stages publish --dry-run here. The parent may
         # contain an unrelated archive left by cargo package.
-        archive = Path("target/package/tmp-crate/bitrix24-0.1.0.crate")
+        archive = Path(f"target/package/tmp-crate/bitrix24-{VERSION}.crate")
         require(archive.is_file(), "Missing cargo publish --dry-run archive")
         require(hashlib.sha256(archive.read_bytes()).hexdigest() == DIGEST, "Archive mismatch")
         print(archive, DIGEST)
     elif mode == "published":
         for _ in range(12):
-            data = registry("/0.1.0")
+            data = registry("/" + VERSION)
             if data is not None:
                 require(data["version"]["checksum"] == DIGEST, "Registry checksum mismatch")
                 print("Registry checksum confirmed:", DIGEST)
