@@ -2,9 +2,10 @@ use std::fmt;
 
 /// Error codes the SDK itself acts on or that callers commonly match.
 pub mod codes {
-    /// Rate limiter refused the call before the portal ran it, so a single call
-    /// is safe to retry. A REST v3 batch may have written part of its commands
-    /// first: see [crate::Client::call_batch_v3] before resending one.
+    /// A top-level gateway refusal for a single call allows the SDK to retry.
+    /// The same code inside a BI Connector result can follow a write. Check
+    /// the actual state before resending it. A REST v3 batch can also have
+    /// partial results. See [crate::Client::call_batch_v3].
     pub const QUERY_LIMIT_EXCEEDED: &str = "QUERY_LIMIT_EXCEEDED";
     /// The access token has expired. A session may be able to refresh it.
     pub const EXPIRED_TOKEN: &str = "expired_token";
@@ -22,7 +23,7 @@ pub mod codes {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct ValidationError {
-    /// Request field reported by the portal.
+    /// Request field or integer validation identifier, represented as text.
     pub field: String,
     /// Portal-provided explanation. It may contain submitted values.
     pub message: String,
@@ -302,10 +303,10 @@ impl Error {
         self.code() == Some(code)
     }
 
-    /// The question that decides a retry is not "was it transient" but "did it
-    /// execute". `QUERY_LIMIT_EXCEEDED` provably did not run; a transport
-    /// failure or a code-less 5xx may have run, so it is replayed only for
-    /// calls the caller declared idempotent.
+    /// The executor calls this only for transport and top-level errors.
+    /// Embedded method errors bypass the retry policy, even when their code
+    /// matches a gateway rejection. Transport failures and code-less 5xx
+    /// responses allow retries only for calls declared idempotent.
     pub(crate) fn retryable(&self, idempotent: bool) -> bool {
         match self {
             Error::Transport { .. } => idempotent,

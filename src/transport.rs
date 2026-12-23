@@ -4,6 +4,13 @@ use url::Url;
 
 const JSON: HeaderValue = HeaderValue::from_static("application/json");
 
+// A method-level failure inside a successful response must bypass the
+// gateway retry policy, even when the method reports a limiter code.
+pub(crate) enum Reply {
+    Success(CallResult),
+    MethodError(Box<crate::ApiError>),
+}
+
 impl Client {
     /// Build a byte-body request that no OAuth session rewrites, so every
     /// attempt can send a clone sharing the body instead of copying it.
@@ -90,7 +97,7 @@ impl Client {
         &self,
         method: &str,
         request: reqwest::Result<reqwest::Request>,
-    ) -> Result<CallResult> {
+    ) -> Result<Reply> {
         let transport = |source: reqwest::Error| Error::Transport {
             method: method.to_owned(),
             source: crate::TransportError::new(source),
@@ -105,6 +112,15 @@ impl Client {
             .and_then(|v| v.to_str().ok())
             .and_then(|v| v.parse().ok());
         let bytes = resp.bytes().await.map_err(transport)?;
-        response::decode(method, status, &bytes, retry_after)
+        let result = response::decode(method, status, &bytes, retry_after)?;
+        if status == 200 && !self.is_v3() {
+            if let Some(mut api) = response::biconnector_error(method, &result.result) {
+                api.http_status = status;
+                api.retry_after = retry_after;
+                api.raw_body = String::from_utf8_lossy(&bytes).into_owned();
+                return Ok(Reply::MethodError(Box::new(api)));
+            }
+        }
+        Ok(Reply::Success(result))
     }
 }

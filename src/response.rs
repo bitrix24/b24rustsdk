@@ -13,7 +13,7 @@ pub struct CallResult {
     /// Offset of the following page; `None` when the list is exhausted.
     /// `Some(0)` is never an end marker — only absence is.
     pub next: Option<u64>,
-    /// Number of rows matching a list query.
+    /// Number of matching rows, or `None` if omitted or unknown (`im.recent.list`).
     pub total: Option<u64>,
     /// The `time` block (including `operating`, the resource-intensity cost).
     pub time: Option<Box<RawValue>>,
@@ -112,8 +112,8 @@ pub(crate) fn decode(
         return Err(api.into());
     }
 
-    // Only a missing key means absent metadata. A repeated key has no
-    // unambiguous value, but the batch may still contain confirmed writes.
+    // A repeated key has no unambiguous value, but the batch may still
+    // contain confirmed writes.
     let mut metadata_error = duplicate_time.then_some("duplicate time");
     let mut number = |key: &str, reason| {
         let value = fields.get(key)?.and_then(raw_u64);
@@ -125,7 +125,11 @@ pub(crate) fn decode(
     let response = CallResult {
         result: result.ok_or(Error::Protocol("missing result"))?.to_owned(),
         next: number("next", "invalid next"),
-        total: number("total", "invalid total"),
+        total: if field("total").is_some_and(|raw| unknown_total(method, raw)) {
+            None
+        } else {
+            number("total", "invalid total")
+        },
         time: field("time")
             .filter(|raw| raw.get() != "null")
             .map(ToOwned::to_owned),
@@ -137,6 +141,58 @@ pub(crate) fn decode(
     } else {
         response.validate_metadata()
     }
+}
+
+// BI Connector returns method failures as ordinary REST v1 results, even
+// inside a batch. Never treat these codes as gateway rejections.
+pub(crate) fn biconnector_error(method: &str, result: &RawValue) -> Option<ApiError> {
+    let (module, rest) = method.split_once('.')?;
+    if !module.eq_ignore_ascii_case("biconnector") {
+        return None;
+    }
+    let (entity, action) = rest.strip_suffix(".json").unwrap_or(rest).split_once('.')?;
+    let tables = entity.eq_ignore_ascii_case("dataset") || entity.eq_ignore_ascii_case("table");
+    if !(tables
+        || entity.eq_ignore_ascii_case("connector")
+        || entity.eq_ignore_ascii_case("source"))
+    {
+        return None;
+    }
+    let standard = ["add", "get", "list", "update", "delete", "fields"]
+        .iter()
+        .any(|name| action.eq_ignore_ascii_case(name));
+    if !(standard || tables && action.eq_ignore_ascii_case("fields.update")) {
+        return None;
+    }
+    let error = member(result, "error")?;
+    // BI may return an integer code, including zero, even on HTTP 200.
+    let code = match serde_json::from_str(member(error, "error")?.get()).ok()? {
+        Value::String(code) => code,
+        Value::Number(n) if n.is_i64() || n.is_u64() => n.to_string(),
+        _ => return None,
+    };
+    // Some BI failures supply only a description, others only a code.
+    let description = member(error, "error_description")
+        .and_then(|raw| serde_json::from_str::<String>(raw.get()).ok())
+        .unwrap_or_default();
+    if code.is_empty() && description.is_empty() {
+        return None;
+    }
+    Some(ApiError {
+        code,
+        description,
+        ..Default::default()
+    })
+}
+
+// The chat API uses -1 when it has not counted the matching conversations.
+// Only the total has this sentinel. Offsets and other methods stay unsigned.
+pub(crate) fn unknown_total(method: &str, raw: &RawValue) -> bool {
+    raw.get() == "-1"
+        && method
+            .strip_suffix(".json")
+            .unwrap_or(method)
+            .eq_ignore_ascii_case("im.recent.list")
 }
 
 /// Metadata numbers arrive as JSON integers or decimal strings.
@@ -167,7 +223,11 @@ fn fill_error(raw: &RawValue, description: Option<Value>, e: &mut ApiError) -> R
                     .iter()
                     .filter(|v| v.is_object())
                     .map(|v| ValidationError {
-                        field: string(&v["field"]),
+                        // Booking reports its numeric error identifier here.
+                        field: match &v["field"] {
+                            Value::Number(n) if n.is_i64() || n.is_u64() => n.to_string(),
+                            field => string(field),
+                        },
                         message: string(&v["message"]),
                     })
                     .collect();

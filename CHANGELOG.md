@@ -10,6 +10,9 @@ This release prepares the public API for 1.0. After 1.0, responses, errors and r
 - An unknown event delivery mode, numerator reset period or preset field kind decodes as `Unknown` instead of failing the whole response. The original value stays in `raw`.
 - `Subscription::offline` and `offline_for_connector` build offline subscriptions. `TokenSet`, `Installation` and `ValidationError` implement `Default`.
 - Added constructors for `FieldValueInput`, `SetRow`, `RelationInput`, `SettingsInput`, `BindOptions`, `tasks::AddParams` and `categories::Filter`.
+- Treat `total = -1` as an unknown count for `im.recent.list`, including REST v1 batches. To page through chats, omit `LAST_MESSAGE_DATE`, start at `OFFSET = 0` and increase `OFFSET` by `LIMIT` while `hasMore` is true. `Pager` follows `next`, which can repeat chats after a short page.
+- Report nested BI Connector errors for REST v1 connector, source, dataset and table methods in direct calls and individual batch commands. This includes numeric code zero, empty codes with an error description and codes without a description. Check the server state before retrying writes.
+- Preserve integer REST v3 validation fields as decimal strings, including Booking error identifiers.
 
 ### Migration from 0.1
 

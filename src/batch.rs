@@ -64,7 +64,10 @@ struct Cmd {
 /// limit. 50 `crm.deal.add` take ~30 s inside one HTTP request.
 #[derive(Clone, Default)]
 pub struct Batch {
-    /// Stop at the first failing command, including across requests.
+    /// Stop at the first failure the portal detects, including across requests.
+    /// The portal treats nested BI Connector errors as successful results, so
+    /// later commands in the same request can still run. The SDK stops sending
+    /// subsequent requests once it detects such an error.
     /// Required for [result_ref] and hand-written result placeholders.
     pub halt: bool,
     cmds: Vec<Cmd>,
@@ -488,7 +491,7 @@ impl BatchResult {
         self.entries.get(id)?.next
     }
 
-    /// Number of matching rows, when provided.
+    /// Number of matching rows, or `None` if omitted or unknown (`im.recent.list`).
     pub fn total(&self, id: &CmdId) -> Option<u64> {
         self.entries.get(id)?.total
     }
@@ -518,6 +521,9 @@ impl BatchResult {
         let [mut values, mut errors, mut next, mut total, mut time] =
             sections.parsed.map(|entries| section(entries, &mut issue));
 
+        // An error embedded in a successful command result is invisible to
+        // server-side halt. Only stop future requests, never infer a skip.
+        let mut embedded_failure = false;
         let mut stopped = false;
         let mut contradicted = false;
         for cmd in cmds {
@@ -531,7 +537,18 @@ impl BatchResult {
             }
             entry.outcome = match (value, error) {
                 (Some(None), _) | (_, Some(None)) => Outcome::Unknown,
-                (Some(Some(raw)), None) => Outcome::Success(raw.to_owned()),
+                (Some(Some(raw)), None) => {
+                    match crate::response::biconnector_error(&cmd.method, raw) {
+                        Some(mut error) => {
+                            error.method = cmd.method.to_string();
+                            error.attempt = attempt;
+                            error.raw_body = raw.get().to_owned();
+                            embedded_failure = true;
+                            Outcome::Failed(Box::new(error))
+                        }
+                        None => Outcome::Success(raw.to_owned()),
+                    }
+                }
                 (None, Some(Some(raw))) => match sub_error(raw) {
                     Some(mut error) => {
                         error.method = cmd.method.to_string();
@@ -565,7 +582,10 @@ impl BatchResult {
                 continue;
             }
             entry.next = metadata(offset.flatten(), "result_next", &mut issue);
-            entry.total = metadata(count.flatten(), "result_total", &mut issue);
+            let total = count
+                .flatten()
+                .filter(|raw| !crate::response::unknown_total(&cmd.method, raw));
+            entry.total = metadata(total, "result_total", &mut issue);
         }
         if contradicted {
             // Later outcomes or metadata make it unsafe to assume execution halted.
@@ -584,7 +604,7 @@ impl BatchResult {
         }
         match issue {
             Some(reason) => Err(Error::Protocol(reason)),
-            None => Ok(stopped),
+            None => Ok(stopped || (halt && embedded_failure)),
         }
     }
 }
@@ -1006,6 +1026,108 @@ mod tests {
                 assert_eq!(summary(&new), summary(&old), "{text} halt={halt}");
             }
         }
+    }
+
+    #[test]
+    fn connector_errors_with_partial_details_fail_the_batch_command() {
+        let mut batch = Batch::new();
+        let cmd = batch.add("biconnector.table.fields.update", &()).unwrap();
+        for (error, code, description) in [
+            (
+                json!({"error":0,"error_description":"Table was not found."}),
+                "0",
+                "Table was not found.",
+            ),
+            (
+                json!({"error":"","error_description":"Could not save columns"}),
+                "",
+                "Could not save columns",
+            ),
+            (
+                json!({"error":"DATASET_UPDATE_ERROR"}),
+                "DATASET_UPDATE_ERROR",
+                "",
+            ),
+        ] {
+            let raw = serde_json::value::to_raw_value(&json!({
+                "result":{"cmd1":{"error":error}}
+            }))
+            .unwrap();
+            let mut result = BatchResult::for_plan(&batch.prepare().unwrap());
+            result.apply(&batch.cmds, false, &raw, 1).unwrap();
+            assert_eq!(result.state(&cmd), Some(CmdState::Failed));
+            let Err(Error::Api(error)) = result.get(&cmd) else {
+                panic!("expected connector error")
+            };
+            assert_eq!(error.code, code);
+            assert_eq!(error.description, description);
+        }
+    }
+
+    #[test]
+    fn embedded_connector_error_preserves_other_command_results() {
+        let mut batch = Batch::new();
+        let bad = batch.add("biconnector.connector.get", &()).unwrap();
+        let key = batch.add("biconnector.key.get", &()).unwrap();
+        let other = batch.add("user.current", &()).unwrap();
+        let payload =
+            json!({"error":{"error":"CONNECTOR_NOT_FOUND","error_description":"missing"}});
+        let raw = serde_json::value::to_raw_value(&json!({
+            "result":{"cmd1":payload,"cmd2":payload,"cmd3":payload}
+        }))
+        .unwrap();
+        for halt in [false, true] {
+            let mut result = BatchResult::for_plan(&batch.prepare().unwrap());
+            assert_eq!(result.apply(&batch.cmds, halt, &raw, 2).unwrap(), halt);
+            assert_eq!(result.state(&bad), Some(CmdState::Failed));
+            assert!(result.executed(&bad));
+            let Err(Error::Api(error)) = result.get(&bad) else {
+                panic!("expected connector error")
+            };
+            assert_eq!(error.code, "CONNECTOR_NOT_FOUND");
+            assert_eq!(error.description, "missing");
+            assert_eq!(error.method, "biconnector.connector.get");
+            assert_eq!(error.attempt, 2);
+            assert_eq!(error.raw_body, payload.to_string());
+            assert_eq!(result.decode::<Value>(&key).unwrap(), payload);
+            assert_eq!(result.decode::<Value>(&other).unwrap(), payload);
+        }
+        let partial = serde_json::value::to_raw_value(&json!({"result":{"cmd1":payload}})).unwrap();
+        let mut result = BatchResult::for_plan(&batch.prepare().unwrap());
+        assert!(result.apply(&batch.cmds, true, &partial, 1).is_err());
+        assert_eq!(result.state(&bad), Some(CmdState::Failed));
+        assert_eq!(result.state(&key), Some(CmdState::Unknown));
+    }
+
+    #[cfg(feature = "test-support")]
+    #[tokio::test]
+    async fn embedded_connector_error_does_not_replay_batch_or_send_next_chunk() {
+        use crate::testing::{Portal, Reply, Version::V1};
+        let portal = Portal::start().await;
+        let mut batch = Batch::new();
+        batch.halt = true;
+        let bad = batch.add("biconnector.connector.add", &()).unwrap();
+        let mut values =
+            json!({"cmd1":{"error":{"error":"QUERY_LIMIT_EXCEEDED","error_description":"limit"}}});
+        for n in 2..=MAX_BATCH_COMMANDS {
+            let id = batch.add("crm.deal.add", &()).unwrap();
+            values[id.as_str()] = json!(n);
+        }
+        let pending = batch.add("user.current", &()).unwrap();
+        portal
+            .enqueue(V1, "batch", Reply::ok(json!({"result":values})))
+            .unwrap();
+        let result = portal
+            .client(V1)
+            .unwrap()
+            .call_batch_chunked(&batch)
+            .await
+            .unwrap();
+        assert_eq!(portal.calls_to(V1, "batch").len(), 1);
+        assert_eq!(result.state(&bad), Some(CmdState::Failed));
+        assert_eq!(result.decode::<u64>(&CmdId::from("cmd2")).unwrap(), 2);
+        assert_eq!(result.state(&pending), Some(CmdState::NotSent));
+        portal.verify().unwrap();
     }
 
     #[test]
