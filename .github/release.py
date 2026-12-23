@@ -97,7 +97,10 @@ def gate(mode):
 
 def main(mode):
     if mode == "checksum":
-        archive = Path("target/package/bitrix24-0.1.0.crate")
+        # Cargo 1.100.1 stages publish --dry-run here. The parent may
+        # contain an unrelated archive left by cargo package.
+        archive = Path("target/package/tmp-crate/bitrix24-0.1.0.crate")
+        require(archive.is_file(), "Missing cargo publish --dry-run archive")
         require(hashlib.sha256(archive.read_bytes()).hexdigest() == DIGEST, "Archive mismatch")
         print(archive, DIGEST)
     elif mode == "published":
