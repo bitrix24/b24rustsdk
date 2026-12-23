@@ -11,7 +11,16 @@ class ReleaseTests(unittest.TestCase):
     def setUp(self):
         self.enterContext(patch("builtins.print"))
         self.enterContext(patch.dict(r.os.environ, GITHUB_REPOSITORY=r.REPO,
-                                     GITHUB_REF="refs/heads/main", GITHUB_SHA="dispatch"))
+                                     GITHUB_REF="refs/heads/main", GITHUB_SHA="dispatch",
+                                     CONFIRMATION=f"publish bitrix24 {r.VERSION}"))
+        # main can already contain a newer manifest than the pinned SDK.
+        self.enterContext(patch.object(r.Path, "read_text", return_value=f"""
+[package]
+name = "bitrix24"
+version = "{r.VERSION}"
+repository = "https://github.com/{r.REPO}"
+publish = ["crates-io"]
+"""))
         self.git = self.enterContext(patch.object(r.subprocess, "check_output",
                                                   side_effect=[r.SHA, b""]))
         self.run_ci = dict(head_sha=r.SHA, head_branch=r.TAG, event="push",
@@ -27,7 +36,11 @@ class ReleaseTests(unittest.TestCase):
                 dict(workflow_runs=[self.run_ci]),
         }
         self.enterContext(patch.object(r, "api", side_effect=self.responses.__getitem__))
-        self.registry = self.enterContext(patch.object(r, "registry", return_value=None))
+        self.registered = None
+        self.crate = {"crate": {"repository": "https://github.com/" + r.REPO},
+                      "versions": [{"num": "0.0.1"}]}
+        self.registry = self.enterContext(patch.object(
+            r, "registry", side_effect=lambda path="": self.registered if path else self.crate))
         self.env = dict(can_admins_bypass=False,
                         deployment_branch_policy=dict(custom_branch_policies=True))
         self.review(True)
@@ -45,11 +58,31 @@ class ReleaseTests(unittest.TestCase):
         self.env["protection_rules"] = [
             dict(type="required_reviewers", prevent_self_review=independent, reviewers=[{}])]
 
-    def test_verify_without_tag(self):
-        self.responses.pop("/git/ref/tags/" + r.TAG)
-        self.responses["/actions/runs/51083048118"] = dict(self.run_ci, head_branch="main")
+    def test_verify_existing(self):
+        self.registered = {"version": {"checksum": r.DIGEST}}
         r.gate("verify")
-        self.registry.assert_called_once_with()
+        self.registry.assert_called_with("/" + r.VERSION)
+
+    def test_confirmation(self):
+        r.os.environ["CONFIRMATION"] = "publish bitrix24 wrong"
+        self.assertRaisesRegex(SystemExit, "confirmation", r.gate, "publish")
+
+    def test_missing_crate(self):
+        self.registry.side_effect = None
+        self.registry.return_value = None
+        self.assertRaisesRegex(SystemExit, "existing", r.gate, "publish")
+
+    def test_index_already_lists_version(self):
+        self.crate["versions"].append({"num": r.VERSION})
+        self.assertRaisesRegex(SystemExit, "registered", r.gate, "publish")
+
+    def test_wrong_repository(self):
+        self.crate["crate"]["repository"] = "https://example.org/fork"
+        self.assertRaisesRegex(SystemExit, "existing", r.gate, "verify")
+
+    def test_verify_existing_mismatch(self):
+        self.registered = {"version": {"checksum": "changed"}}
+        self.assertRaisesRegex(SystemExit, "checksum", r.gate, "verify")
 
     def test_unprotected_main(self):
         self.responses["/branches/main"]["protected"] = False
@@ -77,7 +110,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_valid_release(self):
         r.gate("publish")
-        self.registry.assert_called_once_with()
+        self.registry.assert_called_with("/" + r.VERSION)
 
     def test_wrong_checkout_head(self):
         self.git.side_effect = ["wrong-head", b""]
@@ -91,7 +124,7 @@ class ReleaseTests(unittest.TestCase):
     def test_archive_checksum(self):
         with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
             package = r.Path("target/package")
-            staged = package / "tmp-crate" / "bitrix24-0.1.0.crate"
+            staged = package / "tmp-crate" / f"bitrix24-{r.VERSION}.crate"
             staged.parent.mkdir(parents=True)
             self.enterContext(patch.object(r, "DIGEST", r.hashlib.sha256(b"accepted").hexdigest()))
             (package / staged.name).write_bytes(b"accepted")
@@ -139,11 +172,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertRaisesRegex(SystemExit, "No tag CI", r.gate, "publish")
 
     def test_registered(self):
-        self.registry.return_value = {}
+        self.registered = {}
         self.assertRaisesRegex(SystemExit, "registered", r.gate, "publish")
 
     def test_checksum(self):
-        self.registry.return_value = {"version": {"checksum": "other"}}
+        self.registered = {"version": {"checksum": "other"}}
         self.assertRaisesRegex(SystemExit, "checksum", r.main, "published")
 
 
