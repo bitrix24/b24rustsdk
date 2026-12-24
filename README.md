@@ -31,7 +31,7 @@ Supply a dedicated HTTPS v1 webhook with user permissions. Treat the entire URL 
 
 ## Support in 0.2.0
 
-The portal checks below were made on 0.1.0 or earlier builds. Changes in 0.2.0 are covered by local tests.
+The portal checks below were made on 0.1.0 or earlier builds. On December 23, 2026, webhook calls to REST v1 and v3, v1 batch, pagination and the new connection settings were also checked in RU on a 0.2.0 pre-release build. Other changes in 0.2.0 are covered by local tests.
 
 | Scenario | Status |
 | --- | --- |
