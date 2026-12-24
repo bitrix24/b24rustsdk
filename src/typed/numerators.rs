@@ -9,6 +9,7 @@ use crate::{response::object, CallOptions, CallResult, Client, Error, Id, Result
 /// The portal can report a disabled interval as JSON null.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ResetPeriod {
     /// Keep counting without a periodic reset.
     #[serde(rename = "")]
@@ -19,6 +20,12 @@ pub enum ResetPeriod {
     Month,
     /// Reset every year.
     Year,
+    /// An interval this version does not know. Its name is in [`Sequence::raw`].
+    /// Two unknown intervals compare equal. Writing one fails before any request
+    /// is sent, and `serde_json::json!` panics on it as on any value that does
+    /// not serialize.
+    #[serde(skip_serializing)]
+    Unknown,
 }
 
 // A derived enum would also accept externally tagged objects such as {"day":null}.
@@ -29,7 +36,7 @@ impl<'de> Deserialize<'de> for ResetPeriod {
             "day" => Ok(Self::Day),
             "month" => Ok(Self::Month),
             "year" => Ok(Self::Year),
-            _ => Err(serde::de::Error::custom("invalid numerator reset period")),
+            _ => Ok(Self::Unknown),
         }
     }
 }
@@ -101,6 +108,13 @@ pub struct SettingsInput {
     pub sequence: SequenceInput,
 }
 
+impl SettingsInput {
+    /// Settings of the sequential number generator.
+    pub fn new(sequence: SequenceInput) -> Self {
+        Self { sequence }
+    }
+}
+
 write_fields! {
     /// Values for [`Numerators::add`] and [`Numerators::update`].
     /// Creation requires both a name and a number template.
@@ -119,6 +133,17 @@ impl NumeratorFields {
             template: Some(template.into()),
             ..Self::default()
         }
+    }
+
+    // Checked before serialization, which some paths treat as infallible.
+    fn check(&self) -> Result<()> {
+        let period = self.settings.as_ref().and_then(|s| s.sequence.periodic_by);
+        if period == Some(ResetPeriod::Unknown) {
+            return Err(Error::Params(
+                "cannot write an unknown numerator reset period".into(),
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -140,6 +165,7 @@ pub struct ListParams {
 
 /// A page returned by `crm.documentgenerator.numerator.list`.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Numerators in server order.
     pub numerators: Vec<Numerator>,
@@ -249,6 +275,7 @@ impl Numerators<'_> {
     pub async fn add(&self, fields: &NumeratorFields) -> Result<Numerator> {
         const METHOD: &str = "crm.documentgenerator.numerator.add";
         let client = self.v1(METHOD, None)?;
+        fields.check()?;
         let fields = fields.values();
         for key in ["name", "template"] {
             if fields
@@ -268,8 +295,9 @@ impl Numerators<'_> {
     /// Update supplied fields. The saved record appears directly in `result`.
     pub async fn update(&self, id: Id, fields: &NumeratorFields) -> Result<Numerator> {
         const METHOD: &str = "crm.documentgenerator.numerator.update";
-        let response = self
-            .v1(METHOD, Some(id))?
+        let client = self.v1(METHOD, Some(id))?;
+        fields.check()?;
+        let response = client
             .call(
                 METHOD,
                 &Write {

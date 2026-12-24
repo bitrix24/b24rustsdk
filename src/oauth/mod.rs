@@ -18,6 +18,7 @@ use url::Url;
 
 /// Select the authorization service from trusted application configuration.
 #[derive(Clone, Copy, Debug)]
+#[non_exhaustive]
 pub enum Region {
     /// Russian authorization service.
     Ru,
@@ -61,7 +62,8 @@ pub enum OAuthError {
 
 /// An OAuth token pair and its portal and user identity.
 /// Serialize only into trusted storage. Debug output is redacted.
-#[derive(Clone, Serialize, Deserialize)]
+/// A default value completes a literal; a session rejects empty tokens.
+#[derive(Clone, Default, Serialize, Deserialize)]
 pub struct TokenSet {
     /// Access token for REST requests.
     pub access_token: String,

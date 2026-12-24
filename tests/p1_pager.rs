@@ -12,7 +12,7 @@ async fn setup() -> (MockServer, Client) {
     let server = MockServer::start().await;
     let client = Client::builder(format!("{}/rest/1/mock/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 2,
             base_delay: Duration::ZERO,

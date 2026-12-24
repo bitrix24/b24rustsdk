@@ -66,7 +66,7 @@ async fn create(client: &Client) -> Result<Numerator> {
 }
 ```
 
-`SettingsInput::sequence` передаётся под ключом `fields.settings.Bitrix_Main_Numerator_Generator_SequentNumberGenerator`. В ответе настройки доступны через `Numerator::settings` и `Settings::sequence`. Периодам `Day`, `Month`, `Year` соответствуют строки `day`, `month`, `year`. Чтобы отключить сброс, передайте `ResetPeriod::Disabled` (пустая строка). При чтении отключённый сброс может прийти как `null`.
+`SettingsInput::sequence` передаётся под ключом `fields.settings.Bitrix_Main_Numerator_Generator_SequentNumberGenerator`. В ответе настройки доступны через `Numerator::settings` и `Settings::sequence`. Периодам `Day`, `Month`, `Year` соответствуют строки `day`, `month`, `year`. Чтобы отключить сброс, передайте `ResetPeriod::Disabled` (пустая строка). При чтении отключённый сброс может прийти как `null`. Незнакомый период читается как `ResetPeriod::Unknown`, исходная строка остается в `raw`. Записать `Unknown` нельзя: SDK вернет ошибку до отправки запроса.
 
 ## Изменить шаблон номера
 

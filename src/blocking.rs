@@ -125,9 +125,29 @@ impl fmt::Debug for Client {
 pub struct ClientBuilder(crate::ClientBuilder);
 
 impl ClientBuilder {
-    /// Use a preconfigured reqwest builder (proxy, TLS roots, pool settings).
-    pub fn http_builder(self, http: reqwest::ClientBuilder) -> Self {
-        Self(self.0.http_builder(http))
+    /// Proxy for REST calls; see [`crate::ClientBuilder::proxy`].
+    pub fn proxy(self, url: impl Into<String>) -> Self {
+        Self(self.0.proxy(url))
+    }
+
+    /// Connect directly; see [`crate::ClientBuilder::no_proxy`].
+    pub fn no_proxy(self) -> Self {
+        Self(self.0.no_proxy())
+    }
+
+    /// Trust more roots; see [`crate::ClientBuilder::add_root_certificate_pem`].
+    pub fn add_root_certificate_pem(self, pem: impl AsRef<[u8]>) -> Self {
+        Self(self.0.add_root_certificate_pem(pem))
+    }
+
+    /// Limit idle connections; see [`crate::ClientBuilder::pool_max_idle_per_host`].
+    pub fn pool_max_idle_per_host(self, max: usize) -> Self {
+        Self(self.0.pool_max_idle_per_host(max))
+    }
+
+    /// How long an idle connection is kept for reuse, default 90 seconds.
+    pub fn pool_idle_timeout(self, timeout: impl Into<Option<Duration>>) -> Self {
+        Self(self.0.pool_idle_timeout(timeout))
     }
 
     /// Set the attempt limit and backoff used by calls on this client.

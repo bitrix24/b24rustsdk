@@ -33,13 +33,14 @@ async fn versions_and_queues_are_independent() {
     assert!(portal.calls().is_empty());
     assert_eq!(calls[0].params["index"], 1);
     assert!(legacy.call(method, &()).await.is_err());
-    assert_eq!(
+    assert!(matches!(
         portal.verify(),
         Err(Mismatch {
             unexpected: 1,
-            unused: 0
+            unused: 0,
+            ..
         })
-    );
+    ));
 }
 
 #[tokio::test]
@@ -63,13 +64,14 @@ async fn check_unexpected_and_unused_even_when_a_call_error_is_handled() {
         matches!(client.call("user.current",&()).await, Err(Error::Api(api)) if api.http_status == 501)
     );
     assert_eq!(portal.calls()[1].method, "user.current");
-    assert_eq!(
+    assert!(matches!(
         portal.verify(),
         Err(Mismatch {
             unexpected: 1,
-            unused: 1
+            unused: 1,
+            ..
         })
-    );
+    ));
     portal.reset().await;
     portal.verify().unwrap();
     for method in ["", "a/b", "a.json"] {

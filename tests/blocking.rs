@@ -58,7 +58,7 @@ impl Portal {
     fn client(&self) -> Client {
         Client::builder(format!("{}{V1}", self.server.uri()))
             .allow_http_loopback()
-            .http_builder(reqwest::Client::builder().no_proxy())
+            .no_proxy()
             .retry(Retry {
                 max_attempts: 1,
                 base_delay: Duration::ZERO,

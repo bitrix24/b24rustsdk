@@ -10,7 +10,7 @@ const SLOW: Duration = Duration::from_secs(3);
 fn client(server: &MockServer) -> Client {
     Client::builder(format!("{}/rest/1/test/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             base_delay: Duration::from_millis(300),
             ..Retry::default()
@@ -33,7 +33,10 @@ fn ok(body: Value) -> ResponseTemplate {
 }
 
 fn assert_timeout(error: Error, name: &str, count: u32) {
-    let Error::CallTimeout { method, attempts } = error else {
+    let Error::CallTimeout {
+        method, attempts, ..
+    } = error
+    else {
         panic!("expected call timeout, got {error:?}");
     };
     assert_eq!((method.as_str(), attempts), (name, count));
@@ -79,7 +82,7 @@ async fn shorter_http_timeout_keeps_the_per_attempt_retry_policy() {
     let server = MockServer::start().await;
     let client = Client::builder(format!("{}/rest/1/test/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .timeout(Duration::from_millis(250))
         .retry(Retry {
             max_attempts: 2,
@@ -245,6 +248,7 @@ async fn zero_leaves_the_entire_batch_unsent() {
         chunk: 0,
         source,
         partial,
+        ..
     } = client.call_batch(&batch).await.unwrap_err()
     else {
         panic!("missing partial result");
@@ -278,6 +282,7 @@ async fn each_chunk_gets_its_own_deadline_and_preserves_prior_results() {
         chunk,
         source,
         partial,
+        ..
     } = client.call_batch_chunked(&batch).await.unwrap_err()
     else {
         panic!("missing partial result");

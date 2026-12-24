@@ -8,6 +8,7 @@ use url::form_urlencoded;
 /// the page domain may also originate in the query string.
 #[derive(Default, Deserialize)]
 #[serde(default)]
+#[non_exhaustive]
 pub struct AppAuth {
     /// Access token (AUTH_ID on a page).
     #[serde(alias = "AUTH_ID")]
@@ -52,6 +53,7 @@ pub struct AppAuth {
 
 /// An unverified page request. Check it with [super::Verifier::verify_page].
 #[derive(Deserialize)]
+#[non_exhaustive]
 pub struct AppRequest {
     /// Page identity and credentials.
     #[serde(flatten)]
@@ -99,6 +101,7 @@ impl AppRequest {
 
 /// Which checks apply to a callback.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EventKind {
     /// Initial installation or reinstallation.
     Install,
@@ -112,6 +115,7 @@ pub enum EventKind {
 
 /// An unverified callback. Check it with [super::Verifier::verify_event].
 #[derive(Deserialize)]
+#[non_exhaustive]
 pub struct AppEvent {
     /// Name supplied by the sender.
     pub event: String,

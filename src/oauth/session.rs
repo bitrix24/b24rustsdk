@@ -5,6 +5,7 @@ use tokio::sync::{Mutex, RwLock};
 
 /// The stored grant changed concurrently or the store is unavailable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum StoreError {
     /// The saved version no longer matches the expected generation.
     Conflict,

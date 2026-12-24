@@ -49,6 +49,7 @@ pub type Localizations = BTreeMap<String, Localization>;
 
 /// Grouping options for a localization write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub enum ThousandsVariant {
     /// Send an empty code to use a custom separator on creation.
     #[serde(rename = "")]

@@ -74,13 +74,25 @@ fn handler_preserves_missing_fields_zero_ids_and_raw_data() {
 }
 
 #[test]
-fn handler_rejects_positional_rows_and_undocumented_modes() {
+fn an_unknown_delivery_mode_does_not_hide_the_rest_of_the_list() {
+    let rows: Vec<Handler> = serde_json::from_str(
+        r#"[{"event":"ONAPPTEST","offline":2},{"event":"ONAPPTEST","offline":300},{"event":"ONCRMDEALADD","offline":1}]"#,
+    )
+    .unwrap();
+    assert_eq!(rows[0].event_type, Some(EventType::Unknown));
+    assert_eq!(rows[0].event.as_deref(), Some("ONAPPTEST"));
+    assert!(rows[0].raw.get().contains(r#""offline":2"#));
+    assert_eq!(rows[1].event_type, Some(EventType::Unknown));
+    assert_eq!(rows[2].event_type, Some(EventType::Offline));
+}
+
+#[test]
+fn handler_rejects_positional_rows_and_malformed_modes() {
     for invalid in [
         "null",
         "[]",
         r#"["ONAPPTEST"]"#,
         r#"{"event":false}"#,
-        r#"{"offline":2}"#,
         r#"{"offline":"1"}"#,
         r#"{"offline":true}"#,
         r#"{"offline":-1}"#,
@@ -113,10 +125,7 @@ fn omitted_parameters_stay_absent_and_ids_are_numeric() {
             "event":"ONAPPTEST", "handler":"https://example.invalid/notify", "auth_type":15, "event_type":"online"
         })
     );
-    let offline = Subscription::Offline {
-        event: "ONCRMDEALADD".into(),
-        auth_connector: None,
-    };
+    let offline = Subscription::offline("ONCRMDEALADD");
     assert_eq!(
         json!(offline),
         json!({"event":"ONCRMDEALADD","event_type":"offline"})

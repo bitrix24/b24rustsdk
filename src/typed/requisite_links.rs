@@ -180,6 +180,7 @@ fn empty_order(order: &Order) -> bool {
 
 /// Links in server order and the outer REST v1 pagination metadata.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Projected links from the direct result array.
     pub links: Vec<RequisiteLink>,

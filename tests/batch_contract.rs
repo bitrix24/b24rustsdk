@@ -57,6 +57,7 @@ async fn empty_sections_do_not_confirm_fifty_writes() {
         chunk,
         source,
         partial,
+        ..
     } = error
     else {
         panic!("missing partial result");
@@ -147,6 +148,7 @@ async fn timeout_on_second_chunk_keeps_first_and_never_replays_writes() {
         chunk,
         partial,
         source,
+        ..
     } = error
     else {
         panic!("missing partial result");
@@ -370,6 +372,7 @@ async fn malformed_section_keeps_confirmed_ids_in_the_failing_chunk() {
         chunk,
         partial,
         source,
+        ..
     } = error
     else {
         panic!("missing partial")

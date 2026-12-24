@@ -19,7 +19,7 @@ async fn probe(
     let client = single_attempt(
         Client::builder(format!("{}/rest/1/test/", server.uri()))
             .allow_http_loopback()
-            .http_builder(reqwest::Client::builder().no_proxy()),
+            .no_proxy(),
     )?;
     let route = format!("/rest/1/test/{ADD}.json");
     Mock::given(method("POST"))

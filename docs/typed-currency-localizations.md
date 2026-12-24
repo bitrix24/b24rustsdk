@@ -37,7 +37,7 @@ use bitrix24::typed::currency_localizations::{
 #         .expect(1).mount(&server).await;
 # }
 # let client = Client::builder(format!("{}/rest/1/test/", server.uri()))
-#     .allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .allow_http_loopback().no_proxy().build()?;
 let api = client.currency_localizations();
 let fields = api.fields().await?;
 assert_eq!(fields["DECIMALS"].field_type.as_deref(), Some("int"));

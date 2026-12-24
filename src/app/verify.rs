@@ -8,7 +8,8 @@ use subtle::ConstantTimeEq;
 
 /// Trusted record loaded by the application using (client_id, member_id).
 /// Load only active installations. Persist the token in protected storage.
-#[derive(Clone)]
+/// A default value completes a literal; [Verifier] rejects an empty record.
+#[derive(Clone, Default)]
 pub struct Installation {
     /// Configured application ID.
     pub client_id: String,
@@ -23,6 +24,7 @@ pub struct Installation {
 }
 
 /// Identity reported by the authorization service for the access token.
+#[non_exhaustive]
 pub struct AppInfo {
     /// Region that recognized the token.
     pub region: Region,

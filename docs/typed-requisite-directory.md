@@ -29,7 +29,7 @@ async fn companies(client: &Client, offset: u64) -> Result<Vec<DirectoryRequisit
         filter: Some(vec![json!(["ownerTypeId", "=", 4]), json!(["active", "=", true])]),
         select: Some(vec!["id".into(), "ownerTypeId".into(), "ownerId".into(), "name".into()]),
         order: Order(vec![Sort::asc("ownerId"), Sort::asc("id")]),
-        pagination: Some(Pagination { limit: Some(25), offset: Some(offset), page: None }),
+        pagination: Some(Pagination { limit: Some(25), offset: Some(offset), ..Default::default() }),
     };
     client.crm().requisite_directory().list(&params).await
 }

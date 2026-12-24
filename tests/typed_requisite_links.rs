@@ -14,7 +14,7 @@ fn client(server: &MockServer, v3: bool) -> Client {
     let prefix = if v3 { "rest/api" } else { "rest" };
     Client::builder(format!("{}/{prefix}/1/test/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 2,
             base_delay: Duration::ZERO,

@@ -8,7 +8,7 @@ async fn setup() -> (MockServer, Client) {
     let server = MockServer::start().await;
     let client = Client::builder(format!("{}/rest/1/mock/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .build()
         .unwrap();
     (server, client)
@@ -119,6 +119,7 @@ async fn second_chunk_failure_keeps_confirmations_and_the_full_tail() {
             chunk,
             partial,
             source,
+            ..
         } = client.call_batch_chunked(&plan(101)).await.unwrap_err()
         else {
             panic!("expected a partial batch");

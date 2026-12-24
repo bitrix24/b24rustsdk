@@ -44,8 +44,10 @@ impl EntityTypeId {
     }
 }
 
-/// A REST v1 flag encoded as a single character.
+/// A REST v1 flag encoded as a single character. Any other value in a response
+/// is an error.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub enum YesNo {
     /// `"Y"`.
     #[serde(rename = "Y")]
@@ -187,6 +189,7 @@ pub type Fields = BTreeMap<String, Field>;
 
 /// One page of items with metadata from the top-level REST v1 envelope.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Items in server order.
     pub items: Vec<Item>,

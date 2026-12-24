@@ -12,6 +12,7 @@ use wiremock::{matchers::any, Mock, MockServer, Request, ResponseTemplate};
 
 /// Distinguishes routes with the same name in both versions of REST.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[non_exhaustive]
 pub enum Version {
     /// Legacy REST endpoint with the `.json` method suffix.
     V1,
@@ -51,6 +52,7 @@ impl Reply {
 
 /// One JSON request. The body is kept in memory, including any user input.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Call {
     /// REST endpoint that received the request.
     pub version: Version,
@@ -64,6 +66,7 @@ pub struct Call {
 /// Request counts only. Does not include any request or response data.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("test portal: {unexpected} unexpected requests, {unused} unused replies")]
+#[non_exhaustive]
 pub struct Mismatch {
     /// Number of requests the portal could not serve from configured routes.
     pub unexpected: usize,
@@ -155,7 +158,7 @@ impl Portal {
     pub fn client(&self, version: Version) -> Result<Client> {
         Client::builder(format!("{}{}", self.server.uri(), version.prefix()))
             .allow_http_loopback()
-            .http_builder(reqwest::Client::builder().no_proxy())
+            .no_proxy()
             .build()
     }
 

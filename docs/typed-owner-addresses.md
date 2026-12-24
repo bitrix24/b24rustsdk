@@ -30,7 +30,7 @@ use bitrix24::typed::restv3::{Order, Pagination, Sort};
 # async fn main() -> Result<()> {
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/api/1/test/", server.uri())).allow_http_loopback()
-#     .http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .no_proxy().build()?;
 # let row = json!({"id":42,"companyId":17,"typeId":6,"requisiteId":83,"city":"Пример",
 #     "address1":"","address2":"","postalCode":"00123","region":"","province":"","country":"","countryCode":""});
 # for (method, result) in [("list", json!({"items":[row]})), ("get", json!({"item":row}))] {
@@ -71,7 +71,7 @@ use bitrix24::typed::crm::{owner_addresses::AddressFields, requisites::Owner};
 # async fn main() -> Result<()> {
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/api/1/test/", server.uri())).allow_http_loopback()
-#     .http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .no_proxy().build()?;
 # for (method, result) in [("add", json!({"id":42})), ("update", json!({"result":true})),
 #                          ("delete", json!({"result":true}))] {
 #     Mock::given(path(format!("/rest/api/1/test/crm.contact.address.{method}")))

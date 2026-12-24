@@ -9,8 +9,10 @@ use serde_json::{Map, Value};
 /// Parameters shared by `event.bind` and `event.unbind`.
 #[derive(Clone, Serialize)]
 #[serde(tag = "event_type", rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum Subscription {
     /// Deliver the event to an HTTP handler.
+    #[non_exhaustive]
     Online {
         /// Event code, for example `ONAPPTEST`.
         event: String,
@@ -22,6 +24,7 @@ pub enum Subscription {
         auth_type: Option<Id>,
     },
     /// Queue the event for offline processing. Requires administrator rights.
+    #[non_exhaustive]
     Offline {
         /// Event code supported by the offline queue.
         event: String,
@@ -56,6 +59,23 @@ impl Subscription {
             auth_type: Some(user),
         }
     }
+
+    /// Bind or unbind the application's common offline queue.
+    pub fn offline(event: impl Into<String>) -> Self {
+        Self::Offline {
+            event: event.into(),
+            auth_connector: None,
+        }
+    }
+
+    /// Bind or unbind a separate offline queue identified by a source key.
+    /// Unbinding requires the same key.
+    pub fn offline_for_connector(event: impl Into<String>, connector: impl Into<String>) -> Self {
+        Self::Offline {
+            event: event.into(),
+            auth_connector: Some(connector.into()),
+        }
+    }
 }
 
 /// Options for the online `ONOFFLINEEVENT` notification.
@@ -64,6 +84,13 @@ pub struct BindOptions {
     /// Minimum notification interval in seconds. Zero requests one per operation.
     #[serde(rename = "minTimeout")]
     pub min_timeout: u64,
+}
+
+impl BindOptions {
+    /// Set the minimum notification interval in seconds.
+    pub fn new(min_timeout: u64) -> Self {
+        Self { min_timeout }
+    }
 }
 
 /// Register a subscription, optionally configuring notifications.
@@ -118,19 +145,22 @@ impl TestParams {
 
 /// Delivery mode as reported by the numeric `offline` field of `event.get`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum EventType {
     /// HTTP handler (`0`).
     Online,
     /// Offline queue (`1`).
     Offline,
+    /// A mode this version does not know. The number is in [`Handler::raw`].
+    Unknown,
 }
 
 impl<'de> Deserialize<'de> for EventType {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        match u8::deserialize(d)? {
+        match u64::deserialize(d)? {
             0 => Ok(Self::Online),
             1 => Ok(Self::Offline),
-            _ => Err(serde::de::Error::custom("expected offline flag 0 or 1")),
+            _ => Ok(Self::Unknown),
         }
     }
 }
@@ -370,10 +400,10 @@ pub(crate) mod tests {
     async fn offline_queue_and_online_notifications_have_different_bodies() {
         let (server, client) = setup().await;
         let events = client.events();
-        let queue = BindParams::new(Subscription::Offline {
-            event: "ONCRMDEALUPDATE".into(),
-            auth_connector: Some("source".into()),
-        });
+        let queue = BindParams::new(Subscription::offline_for_connector(
+            "ONCRMDEALUPDATE",
+            "source",
+        ));
         let body =
             json!({"event":"ONCRMDEALUPDATE","event_type":"offline","auth_connector":"source"});
         reply(&server, "event.bind", body.clone(), json!(false)).await;

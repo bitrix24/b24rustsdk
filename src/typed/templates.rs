@@ -16,6 +16,7 @@ const UPDATE: &str = "crm.documentgenerator.template.update";
 /// A template's access codes. List and single-template responses differ.
 #[derive(Clone, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum Users {
     /// A list projection, e.g. `["U42"]`.
     Codes(Vec<String>),
@@ -85,6 +86,7 @@ fn empty_order(order: &Order) -> bool {
 
 /// Templates in response order, with the original map key kept separately from the projection.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct ListResult {
     /// The key is present even if the selection omitted `id`.
     pub templates: Vec<(Id, Template)>,
@@ -130,6 +132,7 @@ impl FieldsParams {
 
 /// Computed fields keyed by their template codes.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Fields {
     /// Entries from `result.templateFields`.
     pub fields: BTreeMap<String, TemplateField>,

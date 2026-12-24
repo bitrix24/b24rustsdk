@@ -100,7 +100,7 @@ impl Client {
     ) -> Result<Reply> {
         let transport = |source: reqwest::Error| Error::Transport {
             method: method.to_owned(),
-            source: source.without_url(),
+            source: crate::TransportError::new(source),
         };
         // Same as RequestBuilder::send: a build error surfaces as a send error.
         let request = request.map_err(transport)?;

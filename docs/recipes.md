@@ -87,7 +87,7 @@ async fn run(
 # fn main() { check_recipe(); }
 ```
 
-При `RunError::Partial(result)` проверьте `result.state(id)`, `result.errors()` и `result.ids_by_position()`. При `RunError::Sdk(Error::Chunked { partial, chunk, source })` те же состояния доступны в `partial`, а номер части и причина сбоя сохранены. Например, при отказе команды 52 из 120 с `halt = true` журнал содержит 51 ID, ещё 48 команд пропущены и 20 не отправлены.
+При `RunError::Partial(result)` проверьте `result.state(id)`, `result.errors()` и `result.ids_by_position()`. При `RunError::Sdk(Error::Chunked { partial, chunk, source, .. })` те же состояния доступны в `partial`, а номер части и причина сбоя сохранены. Например, при отказе команды 52 из 120 с `halt = true` журнал содержит 51 ID, ещё 48 команд пропущены и 20 не отправлены.
 
 ## Обменять код и сохранить первую пару
 

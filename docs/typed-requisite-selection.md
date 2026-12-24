@@ -42,13 +42,13 @@ use bitrix24::typed::restv3::GetParams;
 async fn read(client: &Client, deal: Id) -> Result<(SelectedRequisites, SelectedRequisites)> {
     let api = client.crm().selection();
     let customer = api.deal_client_get(&GetParams::new(deal)).await?;
-    let bank = GetParams { id: deal, select: Some(vec!["bankRequisiteId".into()]) };
+    let bank = GetParams { select: Some(vec!["bankRequisiteId".into()]), ..GetParams::new(deal) };
     let seller = api.deal_company_get(&bank).await?;
     Ok((customer, seller))
 }
 
 async fn select_client(client: &Client, deal: Id, requisite: Id, bank: Id) -> Result<SelectedRequisites> {
-    let fields = SelectionFields { requisite_id: requisite, bank_requisite_id: Some(bank) };
+    let fields = SelectionFields { bank_requisite_id: Some(bank), ..SelectionFields::new(requisite) };
     client.crm().selection().deal_client_set(deal, &fields).await
 }
 

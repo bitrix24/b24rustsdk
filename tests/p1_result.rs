@@ -216,7 +216,7 @@ async fn call_result_exposes_the_same_borrowed_view_without_changing_decode() {
         .await;
     let client = Client::builder(format!("{}/rest/1/test/", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .build()
         .unwrap();
     let result = client.call("user.get", &()).await.unwrap();
