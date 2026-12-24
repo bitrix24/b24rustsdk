@@ -29,6 +29,7 @@ impl<'a> Crm<'a> {
 
 /// A full address. Both read methods return every text field, including empty strings.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct Address {
     /// The address's own ID for get, update and delete.
     pub id: Id,

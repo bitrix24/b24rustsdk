@@ -36,7 +36,7 @@ use bitrix24::typed::preset_fields::{PresetFieldKey, SortIndex};
 #         .expect(1).mount(&server).await;
 # }
 # let client = Client::builder(format!("{}/rest/1/test/", server.uri()))
-#     .allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .allow_http_loopback().no_proxy().build()?;
 let api = client.preset_fields();
 let preset = Id(27);
 let descriptions = api.fields().await?;
@@ -82,7 +82,7 @@ use bitrix24::typed::preset_fields::{FieldValues, PresetFieldKey, YesNo};
 #         .expect(1).mount(&server).await;
 # }
 # let client = Client::builder(format!("{}/rest/1/test/", server.uri()))
-#     .allow_http_loopback().http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .allow_http_loopback().no_proxy().build()?;
 let api = client.preset_fields();
 let preset = Id(27);
 let mut fields = FieldValues::new("RQ_EMAIL");

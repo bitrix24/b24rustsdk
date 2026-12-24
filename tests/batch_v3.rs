@@ -12,7 +12,7 @@ const VALIDATION: &str = "BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONE
 fn client(server: &MockServer, prefix: &str) -> Client {
     Client::builder(format!("{}{prefix}", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 3,
             base_delay: Duration::from_millis(1),
@@ -100,7 +100,9 @@ async fn results_follow_command_positions() {
 
 fn unknown(error: Error) -> (Box<bitrix24::BatchV3Result>, Error) {
     match error {
-        Error::BatchV3 { partial, source } => (partial, *source),
+        Error::BatchV3 {
+            partial, source, ..
+        } => (partial, *source),
         other => panic!("unexpected {other:?}"),
     }
 }
@@ -142,7 +144,7 @@ async fn uncertain_failures_are_never_replayed() {
         reply(&server, template).await;
         let client = Client::builder(format!("{}/rest/api/1/demo/", server.uri()))
             .allow_http_loopback()
-            .http_builder(reqwest::Client::builder().no_proxy())
+            .no_proxy()
             .timeout(Duration::from_millis(300))
             .retry(Retry {
                 max_attempts: 3,

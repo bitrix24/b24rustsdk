@@ -29,6 +29,7 @@ fn empty_order(order: &Order) -> bool {
 
 /// One page with pagination metadata from the REST envelope.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Smart processes in server order.
     pub types: Vec<CrmType>,
@@ -118,6 +119,16 @@ pub struct RelationInput {
     /// Show the children in the parent's card.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub is_children_list_enabled: Option<LinkFlag>,
+}
+
+impl RelationInput {
+    /// Link to the given type with the portal's default settings.
+    pub fn new(entity_type_id: EntityTypeId) -> Self {
+        Self {
+            entity_type_id,
+            is_children_list_enabled: None,
+        }
+    }
 }
 
 /// A supplied group replaces its existing links. Omit a group to keep it.

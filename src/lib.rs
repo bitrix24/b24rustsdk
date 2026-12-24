@@ -12,6 +12,30 @@
 //! let user = client.call("user.current", &()).await?;
 //! # Ok(()) }
 //! ```
+//!
+//! # Compatibility
+//!
+//! The portal adds fields and values over time, so minor releases may add:
+//!
+//! - fields to responses and errors, and variants to the enums marked
+//!   `non_exhaustive`. Match them with `..` and a `_` arm;
+//! - optional fields to request types. Finish their literals with
+//!   `..Default::default()` or `..Type::new(...)` and patterns with `..`.
+//!
+//! Request types are not `non_exhaustive`, so the compiler also accepts code
+//! that lists every field. The compatibility guarantee does not cover such
+//! code: it can stop compiling after a minor update.
+//!
+//! ```
+//! # #[cfg(feature = "typed")] {
+//! use bitrix24::{typed::restv3::GetParams, Id};
+//!
+//! let params = GetParams {
+//!     select: Some(vec!["id".into(), "title".into()]),
+//!     ..GetParams::new(Id(42))
+//! };
+//! # }
+//! ```
 
 mod batch;
 mod batch_v3;
@@ -35,7 +59,7 @@ pub mod testing;
 pub use batch::{result_ref, Batch, BatchChunk, BatchResult, CmdId, CmdState, MAX_BATCH_COMMANDS};
 pub use batch_v3::{BatchV3, BatchV3Result, BatchV3Slot, MAX_BATCH_V3_COMMANDS};
 pub use client::{CallOptions, Client, ClientBuilder, Retry};
-pub use error::{codes, ApiError, DecodeError, Error, Result, ValidationError};
+pub use error::{codes, ApiError, DecodeError, Error, Result, TransportError, ValidationError};
 pub use id::Id;
 pub use multifield::Multifield;
 pub use pager::{Pager, ScanOptions};

@@ -37,6 +37,7 @@ macro_rules! record {
     ($(#[$meta:meta])* $name:ident, $empty:expr, { $($field:ident: $ty:ty => $key:literal),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Clone)]
+        #[non_exhaustive]
         pub struct $name {
             $(
                 #[doc = concat!("Selected `", $key, "` field.")]

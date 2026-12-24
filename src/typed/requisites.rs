@@ -206,6 +206,7 @@ fn empty_order(order: &Order) -> bool {
 
 /// Requisites and pagination metadata for one REST v1 response.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Rows in server order, directly from the `result` array.
     pub requisites: Vec<Requisite>,

@@ -16,7 +16,7 @@ fn client(server: &MockServer, v3: bool) -> Client {
     };
     Client::builder(format!("{}{base}", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 2,
             base_delay: Duration::ZERO,
@@ -147,13 +147,8 @@ async fn scope_method_and_feature_send_documented_parameters() {
         json!({"isExisting":true,"isAvailable":false}),
     )
     .await;
-    assert_eq!(
-        api.method("crm.item.list").await.unwrap(),
-        MethodInfo {
-            exists: true,
-            available: false
-        }
-    );
+    let info: MethodInfo = api.method("crm.item.list").await.unwrap();
+    assert!(info.exists && !info.available);
     reply(
         &server,
         "feature.get",

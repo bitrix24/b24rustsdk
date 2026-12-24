@@ -27,7 +27,7 @@ fn portal() -> (tokio::runtime::Runtime, MockServer, Session, Arc<Store>) {
 
 fn timed_out_call(session: Session) -> crate::blocking::Client {
     let client = crate::blocking::Client::session_builder(session)
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .build()
         .unwrap();
     let short = client.with_call_timeout(Duration::from_millis(200));
@@ -92,7 +92,7 @@ fn session_v3_builder_addresses_rest_v3() {
             .mount(&server),
     );
     let client = crate::blocking::Client::session_v3_builder(session)
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .build()
         .unwrap();
     assert!(client.is_v3());

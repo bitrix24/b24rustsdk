@@ -94,6 +94,18 @@ pub struct AddParams {
     pub fields: TaskFields,
 }
 
+impl AddParams {
+    /// Set the required fields and leave the rest to the portal.
+    pub fn new(title: impl Into<String>, creator_id: Id, responsible_id: Id) -> Self {
+        Self {
+            title: title.into(),
+            creator_id,
+            responsible_id,
+            fields: TaskFields::default(),
+        }
+    }
+}
+
 /// Changes to send with `tasks.task.update`. Omitted fields stay unchanged.
 #[derive(Clone, Default)]
 pub struct UpdateParams {

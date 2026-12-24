@@ -237,10 +237,10 @@ async fn retry_after_above_budget_stops_without_replay() {
 }
 
 #[tokio::test]
-async fn single_attempt_respects_custom_builder_and_timeout() {
+async fn single_attempt_respects_pool_settings_and_timeout() {
     let portal = MockServer::start().await;
     let client = Client::builder(format!("{}/rest/1/test", portal.uri()))
-        .http_builder(reqwest::Client::builder())
+        .pool_max_idle_per_host(1)
         .allow_http_loopback()
         .timeout(Duration::from_millis(150))
         .retry(Retry {

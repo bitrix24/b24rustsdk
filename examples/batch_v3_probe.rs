@@ -424,7 +424,7 @@ async fn run(client: &Client, base: &Url, mut report: impl FnMut(String)) -> boo
 // Same limits as the raw client, without SDK retries.
 fn sdk_client(base: &Url) -> Option<bitrix24::Client> {
     let mut builder = bitrix24::Client::builder(base.as_str())
-        .http_builder(http())
+        .no_proxy()
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(15))
         .retry(bitrix24::Retry {
@@ -470,7 +470,9 @@ fn assess_sdk(
     use Slot::*;
     let result = match outcome {
         Ok(result) => result,
-        Err(bitrix24::Error::BatchV3 { partial, source }) => {
+        Err(bitrix24::Error::BatchV3 {
+            partial, source, ..
+        }) => {
             if !partial.states().all(|s| s == bitrix24::CmdState::Unknown) {
                 return (false, "sdk=not-sent".into());
             }

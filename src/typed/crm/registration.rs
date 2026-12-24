@@ -77,6 +77,7 @@ impl InnParams {
 /// Directory fields supplied for the selected preset. A missing field is
 /// `None`. If present, each known field must have a non-null value.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct LookupRequisite {
     /// Preset selected by the directory.
     pub preset_id: Option<Id>,
@@ -141,6 +142,7 @@ impl<'de> Deserialize<'de> for LookupRequisite {
 
 /// Directory preview, including the companies the caller is allowed to see.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct LookupItem {
     /// Short organization name.
     pub title: String,
@@ -164,6 +166,7 @@ impl fmt::Debug for LookupItem {
 
 /// Outcome of a company or requisite write, decoded directly from `result`.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct RegistrationResult {
     /// Company ID for a company write, requisite ID for a requisite write.
     pub id: Id,

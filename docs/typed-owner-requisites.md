@@ -31,9 +31,9 @@ async fn company_page(client: &Client, company_id: Id) -> Result<Vec<Requisite>>
 
 async fn contact_record(client: &Client, requisite_id: Id) -> Result<Requisite> {
     client.crm().requisites(Owner::Contact).get(&GetParams {
-        id: requisite_id,
         select: Some(vec!["id".into(), "contactId".into(), "addresses.city".into(),
                           "bankRequisites.name".into()]),
+        ..GetParams::new(requisite_id)
     }).await
 }
 ```

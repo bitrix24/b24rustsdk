@@ -22,6 +22,7 @@ record! {
 /// Values of the lowercase `sort` parameter in `department.get`.
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+#[non_exhaustive]
 pub enum SortField {
     /// Department identifier.
     Id,
@@ -66,6 +67,7 @@ pub struct GetParams {
 
 /// A single `department.get` page with the v1 envelope's paging metadata.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct GetResult {
     /// Matching departments in server order.
     pub departments: Vec<Department>,

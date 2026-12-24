@@ -18,6 +18,7 @@ use crate::{Client, Error, Id, Result};
 
 /// A selected phone, email, website or messenger entry.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct FieldValue {
     /// Identifier of this entry.
     pub id: Option<Id>,
@@ -61,6 +62,16 @@ pub struct FieldValueInput {
     pub value_type_id: Option<String>,
     /// The address, number or handle.
     pub value: String,
+}
+
+impl FieldValueInput {
+    /// Write a value with the default type.
+    pub fn new(value: impl Into<String>) -> Self {
+        Self {
+            value_type_id: None,
+            value: value.into(),
+        }
+    }
 }
 
 record! {

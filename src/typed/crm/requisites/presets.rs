@@ -12,6 +12,7 @@ use crate::{Error, Id, Result};
 
 /// The role of an entry in the preset's ordered field list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FieldKind {
     /// A field that can be supplied when creating or updating a requisite.
     RequisiteField,
@@ -19,6 +20,8 @@ pub enum FieldKind {
     Address,
     /// A custom field.
     UserField,
+    /// A kind this version does not know. Its name is in [`PresetField::raw`].
+    Unknown,
 }
 
 impl<'de> Deserialize<'de> for FieldKind {
@@ -28,7 +31,7 @@ impl<'de> Deserialize<'de> for FieldKind {
             "requisiteField" => Ok(Self::RequisiteField),
             "address" => Ok(Self::Address),
             "userField" => Ok(Self::UserField),
-            _ => Err(D::Error::custom("invalid preset field kind")),
+            _ => Ok(Self::Unknown),
         }
     }
 }
@@ -39,6 +42,7 @@ macro_rules! preset_record {
     ($(#[$meta:meta])* $name:ident { $($(#[$doc:meta])* $field:ident: $ty:ty),+ $(,)? }) => {
         $(#[$meta])*
         #[derive(Clone)]
+        #[non_exhaustive]
         pub struct $name {
             $($(#[$doc])* pub $field: $ty,)+
             /// Additional properties returned by the server.
@@ -117,6 +121,8 @@ impl Preset {
             let valid = match field.kind {
                 FieldKind::Address => field.name.is_empty(),
                 FieldKind::RequisiteField | FieldKind::UserField => !field.name.trim().is_empty(),
+                // Nothing is known about how such an entry is named.
+                FieldKind::Unknown => true,
             };
             if !valid {
                 return Err(Error::Protocol("invalid name for preset field kind"));

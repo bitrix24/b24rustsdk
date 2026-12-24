@@ -33,6 +33,7 @@ async fn contact_presets(client: &Client) -> Result<Vec<Preset>> {
 - `FieldKind::RequisiteField` даёт в `name` имя поля для создания и изменения реквизита.
 - `FieldKind::Address` обозначает адреса. У этого элемента `name` пустое.
 - `FieldKind::UserField` обозначает пользовательское поле.
+- `FieldKind::Unknown` обозначает вид, которого нет в этой версии SDK. Его название смотрите в `raw`.
 
 Пустой `title` означает стандартное название. Флаг `in_short_list` отвечает за показ в краткой форме. И у `Preset`, и у `PresetField` свойство `extra` содержит дополнительные поля, а `raw` сохраняет исходный JSON объекта. Не записывайте их в журнал.
 

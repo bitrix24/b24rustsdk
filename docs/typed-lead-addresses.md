@@ -23,7 +23,7 @@ use bitrix24::typed::crm::lead_addresses::LeadAddressFields;
 # async fn main() -> Result<()> {
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/api/1/test/", server.uri())).allow_http_loopback()
-#     .http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .no_proxy().build()?;
 # let item = json!({"address1":"","address2":"","city":"Примерск","postalCode":"00123",
 #     "region":"","province":"","country":"","countryCode":""});
 # for (method, body, result) in [
@@ -78,7 +78,7 @@ use serde_json::json;
 # async fn main() -> Result<()> {
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/api/1/test/", server.uri())).allow_http_loopback()
-#     .http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .no_proxy().build()?;
 # Mock::given(path("/rest/api/1/test/crm.address.list"))
 #     .and(body_json(json!({"select":["id","ownerTypeId","ownerId","requisiteId","city"],
 #         "filter":[["ownerTypeId","=",1],["id",">",100]],"order":{"id":"asc"},"pagination":{"limit":50}})))

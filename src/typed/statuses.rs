@@ -110,6 +110,7 @@ pub struct Filter {
 
 /// Stage groups used by `crm.status.add` and `crm.status.list`.
 #[derive(Clone, Copy, Debug, Serialize)]
+#[non_exhaustive]
 pub enum Semantics {
     /// In progress (empty string).
     #[serde(rename = "")]
@@ -152,6 +153,7 @@ impl ListParams {
 
 /// Entries and the count from the outer REST envelope.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Entries in server order.
     pub statuses: Vec<Status>,

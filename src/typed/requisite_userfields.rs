@@ -18,6 +18,7 @@ const PREFIX: &str = "UF_CRM_";
 /// A single caption or translations keyed by language code.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(untagged)]
+#[non_exhaustive]
 pub enum Label {
     /// One caption for all languages on write, or the requested language on list.
     Text(String),
@@ -126,6 +127,7 @@ write_fields! {
 
 /// Stored modes for the exact SHOW_FILTER condition. Writes take [YesNo].
 #[derive(Clone, Copy, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
 pub enum FilterMode {
     /// N.
     #[serde(rename = "N")]
@@ -200,6 +202,7 @@ fn empty_order(order: &Order) -> bool {
 
 /// The complete result in server order.
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Fields matching the filter.
     pub fields: Vec<UserField>,

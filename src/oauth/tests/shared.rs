@@ -4,10 +4,7 @@ use crate::{Client as Rest, Error};
 use tokio::{sync::Notify, time::timeout};
 
 fn local(builder: crate::ClientBuilder) -> Rest {
-    builder
-        .http_builder(reqwest::Client::builder().no_proxy())
-        .build()
-        .unwrap()
+    builder.no_proxy().build().unwrap()
 }
 
 #[tokio::test]

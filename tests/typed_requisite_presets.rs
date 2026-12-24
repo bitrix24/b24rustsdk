@@ -15,7 +15,7 @@ const OWNERS: [Owner; 2] = [Owner::Company, Owner::Contact];
 fn client(server: &MockServer, base: &str) -> Client {
     Client::builder(format!("{}{base}", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 2,
             base_delay: Duration::ZERO,
@@ -268,6 +268,34 @@ async fn malformed_envelopes_and_wrong_ids_fail_for_both_owners() {
 }
 
 #[tokio::test]
+async fn an_unknown_field_kind_keeps_the_preset_readable() {
+    let server = MockServer::start().await;
+    let client = client(&server, V3);
+    for owner in OWNERS {
+        let mut row = preset(owner);
+        row["countryId"] = json!(1);
+        row["fields"][0]["kind"] = json!("signature");
+        reply(
+            &server,
+            owner,
+            "get",
+            json!({"id":7}),
+            json!({"result":{"item":row}}),
+        )
+        .await;
+        let preset = client
+            .crm()
+            .requisites(owner)
+            .preset_get(Id(7))
+            .await
+            .unwrap();
+        assert_eq!(preset.fields[0].kind, FieldKind::Unknown);
+        assert!(preset.fields[0].raw.get().contains("signature"));
+        assert_eq!(preset.fields[1].kind, FieldKind::Address);
+    }
+}
+
+#[tokio::test]
 async fn malformed_composition_rejects_the_entire_response() {
     let server = MockServer::start().await;
     let client = client(&server, V3);
@@ -285,7 +313,7 @@ async fn malformed_composition_rejects_the_entire_response() {
             ("/fields/0", json!({})),
             ("/fields/0", json!(["inn", "requisiteField", "", true, 10])),
             ("/fields/0/kind", json!({"address":null})),
-            ("/fields/0/kind", json!("invalid")),
+            ("/fields/0/kind", json!(7)),
             ("/fields/0/name", json!("")),
             ("/fields/1/name", json!("city")),
             ("/fields/1/inShortList", json!(1)),

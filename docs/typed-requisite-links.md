@@ -27,7 +27,7 @@ use bitrix24::typed::requisite_links::{EntityTypeId, GetResult, LinkKey, ListPar
 # async fn main() -> Result<()> {
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback()
-#     .http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .no_proxy().build()?;
 # let row = json!({"ENTITY_TYPE_ID":"2","ENTITY_ID":"42","REQUISITE_ID":"60",
 #     "BANK_DETAIL_ID":"0","MC_REQUISITE_ID":"2","MC_BANK_DETAIL_ID":"0"});
 # for (method, result) in [("get", row.clone()), ("list", json!([row]))] {
@@ -76,7 +76,7 @@ use bitrix24::typed::requisite_links::{EntityTypeId, LinkFields, LinkKey};
 # async fn main() -> Result<()> {
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback()
-#     .http_builder(reqwest::Client::builder().no_proxy()).build()?;
+#     .no_proxy().build()?;
 # Mock::given(path("/rest/1/test/crm.requisite.link.register.json"))
 #     .and(body_json(json!({"fields":{"ENTITY_TYPE_ID":31,"ENTITY_ID":315,
 #         "REQUISITE_ID":60,"BANK_DETAIL_ID":24,"MC_REQUISITE_ID":2,"MC_BANK_DETAIL_ID":0}})))

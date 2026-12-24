@@ -18,7 +18,7 @@ const GENERATOR: &str = "Bitrix_Main_Numerator_Generator_SequentNumberGenerator"
 fn builder(server: &MockServer, base: &str) -> ClientBuilder {
     Client::builder(format!("{}{base}", server.uri()))
         .allow_http_loopback()
-        .http_builder(reqwest::Client::builder().no_proxy())
+        .no_proxy()
         .retry(Retry {
             max_attempts: 2,
             base_delay: Duration::from_millis(1),
@@ -388,6 +388,36 @@ async fn malformed_pages_and_unrepresentable_offsets_are_not_end_of_list() {
         .await,
         Err(Error::Protocol(_))
     ));
+}
+
+#[tokio::test]
+async fn an_unknown_reset_period_is_readable_but_never_sent() {
+    let server = MockServer::start().await;
+    let client = client(&server, V1);
+    reply(
+        &server,
+        "get",
+        json!({"id":45}),
+        json!({"result":{"numerator":{"id":45,"settings":{(GENERATOR):{"start":7,"periodicBy":"quarter"}}}}}),
+    )
+    .await;
+    let stored = client.numerators().get(ID).await.unwrap();
+    let seq = stored.settings.unwrap().sequence.unwrap();
+    assert_eq!(seq.periodic_by, Some(ResetPeriod::Unknown));
+    assert_eq!(seq.start, Some(7));
+    assert!(seq.raw.get().contains("quarter"));
+    // Writing the placeholder back would silently change the numerator.
+    assert!(serde_json::to_value(ResetPeriod::Unknown).is_err());
+    let mut fields = NumeratorFields::new("Orders", "{NUMBER}");
+    fields.settings = Some(SettingsInput::new(SequenceInput {
+        periodic_by: seq.periodic_by,
+        ..Default::default()
+    }));
+    let api = client.numerators();
+    for result in [api.add(&fields).await, api.update(ID, &fields).await] {
+        assert!(matches!(result, Err(Error::Params(_))));
+    }
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
 }
 
 #[tokio::test]

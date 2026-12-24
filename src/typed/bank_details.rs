@@ -135,6 +135,7 @@ impl BankDetailFields {
 
 /// One page from `crm.requisite.bankdetail.list`.
 #[derive(Clone, Debug)]
+#[non_exhaustive]
 pub struct ListResult {
     /// Bank details in server order, directly from the `result` array.
     pub bank_details: Vec<BankDetail>,
