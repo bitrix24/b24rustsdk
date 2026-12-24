@@ -6,11 +6,11 @@
 
 ## Quick start
 
-Use Rust 1.88 or later. Add the dependency from crates.io. To install the same release from Git, replace `version = "0.1.0"` with `git = "https://github.com/bitrix24/b24rustsdk", tag = "v0.1.0"`.
+Use Rust 1.88 or later. Add the dependency from crates.io. To install the same release from Git, replace `version = "0.2.0"` with `git = "https://github.com/bitrix24/b24rustsdk", tag = "v0.2.0"`. Version 0.2 has breaking changes, see [migration from 0.1](CHANGELOG.md#migration-from-01).
 
 ```toml
 [dependencies]
-bitrix24 = { version = "0.1.0", features = ["typed"] }
+bitrix24 = { version = "0.2.0", features = ["typed"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -29,7 +29,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Supply a dedicated HTTPS v1 webhook with user permissions. Treat the entire URL as a secret. For a v3 webhook, construct a separate client with the URL issued for that version. The library rejects a typed call on the wrong REST version before sending it.
 
-## Support in 0.1.0
+## Support in 0.2.0
+
+The portal checks below were made on 0.1.0 or earlier builds. Changes in 0.2.0 are covered by local tests.
 
 | Scenario | Status |
 | --- | --- |

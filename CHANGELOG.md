@@ -1,6 +1,6 @@
 # Change log
 
-## Unreleased
+## 0.2.0
 
 This release prepares the public API for 1.0. After 1.0, minor releases may add fields to responses and errors, values to most enums, and optional fields to request types.
 
@@ -34,7 +34,7 @@ Request types still accept struct literals, so the guarantee for them covers onl
 
 ## 0.1.0
 
-First release. See [support in 0.1.0](README.md#support-in-010).
+First release. See [support in 0.1.0](https://github.com/bitrix24/b24rustsdk/blob/v0.1.0/README.md#support-in-010).
 
 - Asynchronous client for REST v1 and v3 with webhooks and OAuth, retries, call deadlines, v1 batches with per-command states and pagination.
 - [Typed methods](docs/typed-0.1.md): 203 operations with `typed` and 216 with `typed,oauth`, including CRM, tasks, users, departments, currencies, product rows and [application info, settings and placements](docs/typed-app.md).

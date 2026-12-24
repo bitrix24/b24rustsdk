@@ -6,11 +6,11 @@
 
 ## Первый вызов
 
-Используйте Rust 1.88 или новее. Подключите SDK через crates.io. Для установки из Git замените `version = "0.1.0"` на `git = "https://github.com/bitrix24/b24rustsdk", tag = "v0.1.0"`.
+Используйте Rust 1.88 или новее. Подключите SDK через crates.io. Для установки из Git замените `version = "0.2.0"` на `git = "https://github.com/bitrix24/b24rustsdk", tag = "v0.2.0"`. В версии 0.2 есть несовместимые изменения, см. [переход с 0.1](CHANGELOG.md#migration-from-01).
 
 ```toml
 [dependencies]
-bitrix24 = { version = "0.1.0", features = ["typed"] }
+bitrix24 = { version = "0.2.0", features = ["typed"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
@@ -29,7 +29,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 Передайте отдельный HTTPS-вебхук v1 с доступом к пользователям через переменную окружения. Весь URL секретен. Для v3 создайте второй клиент с выданным порталом адресом v3. Если выбранная группа методов не поддерживает версию, клиент вернёт ошибку до HTTP.
 
-## Что поддерживает 0.1.0
+## Что поддерживает 0.2.0
+
+Проверки на порталах ниже выполнены на 0.1.0 или более ранних сборках. Изменения 0.2.0 покрыты локальными тестами.
 
 | Сценарий | Состояние |
 | --- | --- |
@@ -66,6 +68,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 ## Разработка
 
-[Примеры](docs/recipes.md) · [Проверки](CONTRIBUTING.md) · [Миграция со спайка](CHANGELOG.md) · [Секреты](SECURITY.md)
+[Примеры](docs/recipes.md) · [Проверки](CONTRIBUTING.md) · [История изменений](CHANGELOG.md) · [Секреты](SECURITY.md)
 
 Тесты используют локальный HTTP-сервер. Отдельные [сценарии приёмки](docs/acceptance.md) создают записи на портале. CI запускает только локальные тесты.

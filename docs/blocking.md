@@ -8,7 +8,7 @@ Feature `blocking` (по умолчанию выключена) добавляе
 
 ```toml
 [dependencies]
-bitrix24 = { version = "0.1.0", features = ["blocking", "typed"] }
+bitrix24 = { version = "0.2.0", features = ["blocking", "typed"] }
 serde_json = "1"
 ```
 
