@@ -78,6 +78,7 @@ fn no_proxy_ignores_the_environment() {
             .args(["--exact", "no_proxy_ignores_the_environment"])
             .env(CHILD, "1")
             // Nothing listens there, so a call through this proxy fails.
+            .env("HTTP_PROXY", "http://127.0.0.1:9")
             .env("http_proxy", "http://127.0.0.1:9")
             .env_remove("no_proxy")
             .env_remove("NO_PROXY")
@@ -166,6 +167,38 @@ fn an_unusable_proxy_fails_the_build_instead_of_being_ignored() {
             panic!("{proxy} was accepted");
         };
         assert!(matches!(error, Error::Params(_)), "{proxy}: {error:?}");
+        assert!(!format!("{error} {error:?}").contains("private-marker"));
+    }
+}
+
+/// `url::Url` accepts any length, but the HTTP library ignores a proxy URL that
+/// does not fit into `http::Uri`. The limit applies after normalization.
+#[test]
+fn an_oversized_proxy_fails_the_build_instead_of_being_ignored() {
+    let build = |proxy: &str| {
+        Client::builder("https://example.invalid/rest/1/token/")
+            .proxy(proxy)
+            .build()
+    };
+    build(&format!("http://user:{}@host:3128", "p".repeat(60_000))).unwrap();
+    for (name, proxy) in [
+        (
+            "long password",
+            format!("http://user:private-marker{}@host:3128", "p".repeat(65_535)),
+        ),
+        (
+            "fits only without the scheme",
+            format!("private-marker:{}@host", "p".repeat(65_534 - 20)),
+        ),
+        (
+            "fits only before percent-encoding",
+            format!("http://private-marker:{}@host", "{".repeat(30_000)),
+        ),
+    ] {
+        let Err(error) = build(&proxy) else {
+            panic!("{name}: accepted");
+        };
+        assert!(matches!(error, Error::Params(_)), "{name}");
         assert!(!format!("{error} {error:?}").contains("private-marker"));
     }
 }

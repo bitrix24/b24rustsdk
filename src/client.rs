@@ -103,6 +103,8 @@ fn proxy_url(input: &str) -> Option<url::Url> {
         && url.path() == "/"
         && url.query().is_none()
         && url.fragment().is_none();
+    // The HTTP library parses the normalized URL again and has a length limit.
+    url.as_str().parse::<http::Uri>().ok()?;
     valid.then_some(url)
 }
 

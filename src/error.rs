@@ -110,14 +110,15 @@ impl TransportError {
         Self(source.without_url())
     }
 
-    /// The attempt exceeded a timeout. The portal may have run the method,
-    /// unless [Self::is_connect] is true as well.
+    /// This attempt exceeded a timeout. It may have run the method on the
+    /// portal, unless [Self::is_connect] is true as well.
     pub fn is_timeout(&self) -> bool {
         self.0.is_timeout()
     }
 
-    /// The connection was not established, so the portal received nothing. This
-    /// includes an expired [crate::ClientBuilder::connect_timeout].
+    /// This attempt failed to establish a connection, for example because
+    /// [crate::ClientBuilder::connect_timeout] expired. Earlier attempts of the
+    /// same call may have reached the portal.
     pub fn is_connect(&self) -> bool {
         self.0.is_connect()
     }
