@@ -21,6 +21,12 @@ class InventoryTests(unittest.TestCase):
         excluded = {"benches/results/base.jsonl", "benches/results/sub/report.md", ".github/ci.yml"}
         self.assertEqual(package_sources(required | excluded), required)
 
+    def test_exclude_only_the_nested_example_package(self):
+        required = {"examples/live.rs", "examples/acceptance/main.rs", "examples/lead-address-search.rs",
+                    "examples/lead-address-search-2/Cargo.toml", "docs/examples/lead-address-search/a"}
+        excluded = {"examples/lead-address-search/" + path for path in ("Cargo.toml", "Cargo.lock", "src/main.rs")}
+        self.assertEqual(package_sources(required | excluded), required)
+
     def test_exact_set(self):
         self.check_paths(["demo/src/lib.rs", "demo/Cargo.toml"])
 

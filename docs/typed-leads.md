@@ -55,22 +55,24 @@ async fn first_page(client: &Client) -> Result<Vec<Lead>> {
 
 ```no_run
 use bitrix24::{Client, Id, Result};
-use bitrix24::typed::restv3::ListParams;
+use bitrix24::typed::restv3::{ListParams, Pagination};
 use serde_json::json;
 
 async fn find_by_city(client: &Client, mask: &str, ids: &[u64]) -> Result<Vec<Id>> {
     let leads = client.crm().lead_list(&ListParams {
         select: Some(vec!["id".into()]),
         filter: Some(vec![json!(["id", "in", ids]), json!(["address.city", "like", mask])]),
+        pagination: Some(Pagination { limit: Some(1000), ..Default::default() }),
         ..Default::default()
     }).await?;
     Ok(leads.into_iter().filter_map(|lead| lead.id).collect())
 }
 ```
 
-- Для [полей адреса](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-lead.html) доступны операторы `=`, `!=`, `in` и `like`. У остальных полей лида, включая `title`, оператора `like` [нет](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html).
-- На запрещённое поле, оператор или пустую маску портал отвечает HTTP 400. SDK возвращает `Error::Api` с кодом портала и не повторяет запрос без фильтра. Для `like` по `title` это `BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION`, для пустой маски — `BITRIX_REST_V3_EXCEPTION_INVALIDFILTEREXCEPTION`.
-- SDK передаёт маску без изменений. Если текст вводит пользователь, поставьте `\` перед каждым `\`, `%` и `_`, иначе они сработают как часть маски.
+- Без `pagination` портал вернёт не больше 50 лидов, даже если подходит больше. С `limit: Some(1000)` одной страницы хватает, потому что во всех списках `in` одного фильтра допустимо до 1000 значений. Более длинный список ID разделите на несколько запросов.
+- Какие поля поддерживают `like`, определяет портал. Этот список может измениться независимо от версии SDK. Проверяйте его в [справочнике фильтра](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) и среди [полей лида](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-lead.html).
+- SDK передаёт маску без изменений. Если портал отклонил запрос, SDK возвращает `Error::Api` с исходным кодом и не повторяет запрос без фильтра. При проверке 23 декабря 2026 года портал ответил HTTP 400 на `like` по `title` с кодом `BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION`, а на пустую маску — с кодом `BITRIX_REST_V3_EXCEPTION_INVALIDFILTEREXCEPTION`.
+- Если текст для маски вводит пользователь, поставьте `\` перед каждым `\`, `%` и `_`, иначе они сработают как часть маски.
 - Вебхуку или приложению нужен скоуп `crm`. В ответ попадают только лиды, которые может читать пользователь, от чьего имени идёт запрос.
 - Если в CRM [выключены лиды](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/lead-mode/index.html), любой метод `crm.lead.*` из этого раздела возвращает HTTP 403 с кодом `BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION`, даже для администратора.
 
