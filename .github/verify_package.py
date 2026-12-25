@@ -38,9 +38,10 @@ def verify_inventory(archive, name, expected):
 
 def package_sources(tracked):
     # Keep this allowlist of exclusions independent of Cargo's actual inventory.
+    # Cargo leaves out nested packages such as examples/lead-address-search.
     return {
         path for path in tracked
-        if not path.startswith((".github/", "benches/results/"))
+        if not path.startswith((".github/", "benches/results/", "examples/lead-address-search/"))
         and path not in {".gitignore", ".gitattributes"}
     }
 
