@@ -234,6 +234,83 @@ async fn list_sends_v3_filters_order_and_pagination_and_allows_empty_projections
         .is_empty());
 }
 
+fn address_search(field: &str, mask: &str) -> ListParams {
+    ListParams {
+        select: Some(vec!["id".into()]),
+        filter: Some(vec![
+            json!(["id", "in", [42, 8, 9]]),
+            json!([field, "like", mask]),
+        ]),
+        ..Default::default()
+    }
+}
+
+#[tokio::test]
+async fn list_sends_address_masks_unchanged_and_reads_ids() {
+    let masks = [
+        "Бор%",
+        "%бор%",
+        "Б_р",
+        r"100\%",
+        r"Бор\_1",
+        r"a\\b",
+        "Ростов-на-Дону",
+        "O'Fallon \"East\"",
+        " ",
+        "",
+    ];
+    let server = MockServer::start().await;
+    let client = client(&server, V3);
+    for mask in masks {
+        reply(
+            &server,
+            "list",
+            json!({
+                "select":["id"],
+                "filter":[["id","in",[42,8,9]],["address.city","like",mask]]
+            }),
+            json!({"items":[{"id":42},{"id":"8"}]}),
+        )
+        .await;
+        let rows = client
+            .crm()
+            .lead_list(&address_search("address.city", mask))
+            .await
+            .unwrap();
+        let ids: Vec<_> = rows.iter().map(|lead| lead.id).collect();
+        assert_eq!(ids, [Some(ID), Some(Id(8))], "{mask}");
+    }
+    let requests = server.received_requests().await.unwrap();
+    assert_eq!(requests.len(), masks.len());
+}
+
+#[tokio::test]
+async fn a_rejected_mask_keeps_the_portal_error_and_is_not_sent_again() {
+    let server = MockServer::start().await;
+    let client = client(&server, V3);
+    let code = "BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION";
+    respond(
+        &server,
+        "list",
+        json!({"select":["id"],"filter":[["id","in",[42,8,9]],["title","like","Бор%"]]}),
+        ResponseTemplate::new(400).set_body_json(json!({"error":{
+            "code":code,"message":"private-marker"
+        }})),
+    )
+    .await;
+    let err = client
+        .crm()
+        .lead_list(&address_search("title", "Бор%"))
+        .await
+        .unwrap_err();
+    let error = err.api().unwrap();
+    assert_eq!(error.code, code);
+    assert_eq!(error.description, "private-marker");
+    assert_eq!((error.http_status, error.attempt), (400, 1));
+    assert!(!format!("{err:?} {err}").contains("private-marker"));
+    assert_eq!(server.received_requests().await.unwrap().len(), 1);
+}
+
 #[tokio::test]
 async fn add_sends_typed_camel_case_and_returns_a_positive_id() {
     let server = MockServer::start().await;
