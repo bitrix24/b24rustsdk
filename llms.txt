@@ -1,6 +1,6 @@
 # bitrix24
 
-> Async Rust client for Bitrix24 REST, version 0.1.0, with an optional blocking client. Use Tokio and the bitrix24 crate from crates.io or the matching Git tag.
+> Async Rust client for Bitrix24 REST, version 0.2.0, with an optional blocking client. Use Tokio and the bitrix24 crate from crates.io or the matching Git tag.
 
 ## Reference
 
@@ -12,6 +12,7 @@
 - [Sharing an OAuth session across REST v1 and v3](docs/oauth-v3.md)
 
 - [Setup](README.md)
+- [Change log and migration from 0.1](CHANGELOG.md)
 - [Synchronous client](docs/blocking.md)
 - [Application info, settings and placements, REST v1](docs/typed-app.md)
 - [Architecture and REST versions](docs/architecture-0.1.md)
