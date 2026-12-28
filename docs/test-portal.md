@@ -1,6 +1,6 @@
 # Тестирование без доступа к Битрикс24
 
-Добавьте `test-support` в тестовую зависимость. Для обычной сборки флаг выключен. Пример внешнего проекта находится в [CI](../.github/consumer/Cargo.toml).
+Добавьте `test-support` в тестовую зависимость. Для обычной сборки флаг выключен. Пример внешнего проекта находится в [CI](https://github.com/bitrix24/b24rustsdk/blob/main/.github/consumer/Cargo.toml).
 
 ```toml
 [dev-dependencies]
