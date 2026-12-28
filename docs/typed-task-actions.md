@@ -1,6 +1,6 @@
 # Deleting tasks and working with results in REST 3.0
 
-Enable the `typed` Cargo feature and create a REST 3.0 client with the `tasks` scope. With a REST v1 endpoint, all six methods of `client.tasks()` return `Error::V1Unsupported` before any HTTP request. In the [overview of task methods](https://apidocs.bitrix24.com/api-reference/tasks/), the actions that change the status, including [starting work](https://apidocs.bitrix24.com/api-reference/tasks/status/tasks-task-start.html) and [completing a task](https://apidocs.bitrix24.com/api-reference/tasks/status/tasks-task-complete.html), are described for the previous version of the API. These calls are not part of the REST 3.0 module.
+Enable the `typed` Cargo feature and create a REST 3.0 client with the `tasks` scope. With a REST v1 endpoint, all methods of `client.tasks()` return `Error::V1Unsupported` before any HTTP request. In the [overview of task methods](https://apidocs.bitrix24.com/api-reference/tasks/), the actions that change the status, including [starting work](https://apidocs.bitrix24.com/api-reference/tasks/status/tasks-task-start.html) and [completing a task](https://apidocs.bitrix24.com/api-reference/tasks/status/tasks-task-complete.html), are described for the previous version of the API. These calls are not part of the REST 3.0 module.
 
 | SDK method | REST method and POST body | Value inside `bitrix24::Result` |
 | --- | --- | --- |

@@ -83,6 +83,12 @@ async fn tab(client: &Client) -> Result<u64> {
 
 A `Binding` row from `placement.get` contains `placement`, `handler`, `user_id`, `title`, `description`, `group_name`, `options` and `lang_all`. Missing fields and `null` give `None`. `ListParams` for `placement.list` sends `SCOPE` and `FULL` only if they are set.
 
-## What only a portal can confirm
+## What was checked on a portal
 
-The contracts are based on the apidocs.bitrix24.ru documentation and checked by local tests on wiremock. The following have not yet been checked on a live portal: the shape of `app.info` for a webhook and an application, the response of `app.option.get` and `user.option.get` for a non-existent name and the type of values after a write, the case of `placement.list` parameters, the set of fields in `placement.get`, and the `feature.get` response on the on-premise edition.
+The contracts are based on the apidocs.bitrix24.ru documentation and checked by local tests on wiremock. The following also passed on test portals:
+
+- in RU, `app.info`, `scope` and `method.get` with a webhook and OAuth;
+- in RU and Global over OAuth, writing one string to `app.option` and `user.option` and reading it back by name;
+- in RU and Global over OAuth, `placement.list` with the `crm` scope, then binding `CRM_DEAL_DETAIL_TAB`, finding its code and handler in `placement.get` and unbinding it.
+
+These checks did not cover `feature.get`, reading an option by a name that does not exist, option values other than strings, whether `placement.list` applies `SCOPE` and `FULL`, or the other fields of `placement.get`.

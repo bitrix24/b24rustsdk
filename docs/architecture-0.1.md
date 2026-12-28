@@ -6,7 +6,7 @@
 
 See the [crate exports](../src/lib.rs), the [webhook check scenarios](acceptance.md) and the [application acceptance](app-acceptance.md).
 
-The tenth wave of services works with currencies, localizations and product rows through REST v1. The base currency applies to the whole portal. Use a separate test environment to check changes. Before a full replacement of product rows, check the owner and the current list. The contracts are in the [catalog](typed-0.1.md).
+Currencies, localizations and product rows are available through REST v1. The base currency applies to the whole portal. Use a separate test environment to check changes. Before a full replacement of product rows, check the owner and the current list. The contracts are in the [catalog](typed-0.1.md).
 
 ## 1. Scope of the first version
 
@@ -14,18 +14,19 @@ The tenth wave of services works with currencies, localizations and product rows
 | --- | --- | --- | --- |
 | Single JSON call, decoding of the result and errors | Yes | Yes | Yes |
 | Named commands, references, partial errors, batch splitting | Yes | Yes | Rejected before the request |
+| [`call_batch_v3`](batch-v3-probe.md), up to 50 commands read by position | Rejected before the request | Rejected before the request | Yes |
 | [`pages`, `pages_with_cursor`, `take_with_page_limit`, `scan`](pager-batch.md) | Yes | Yes | One page through `ListParams` or `call` |
 | Multipart files with a size limit | Yes | Yes | Rejected before the request |
-| [Typed methods](typed-0.1.md) | Users, departments, CRM | The same groups and application event subscriptions with `oauth` | CRM and tasks |
+| [Typed methods](typed-0.1.md) | Users, departments, CRM, application info | The same groups. With `oauth`, also event subscriptions, options and placements | CRM and tasks |
 | Application install, opening, update, uninstall | — | Yes | — |
 
-For v3, the SDK guarantees single methods with a parameter object. v3 lists use their own pagination. The official documentation shows a v3 batch with an array at the root of the request, while the local Go test `TestV3BatchThroughCall` uses an object of named commands. [In RU, both formats kept the order for reads](batch-v3-probe.md#ru). For a failing request, the portal returned no separate results. In 0.1, a v3 batch is also rejected through `call("batch", …)`. [OAuth v3](oauth-v3.md) passed local checks and a [live read in RU](acceptance.md#oauth-v3-ru). In Global, a read and a v3 batch succeeded over OAuth on December 20, 2026. Automatic v3 pagination and `Idempotency-Key` are deferred until separate acceptance testing. The retry-safety flag in the SDK does not create an idempotency key on the server. Source: [REST 3.0 overview](https://apidocs.bitrix24.com/api-reference/rest-v3.html).
+For v3, the SDK supports single methods with a parameter object and a batch. v3 lists use their own pagination. The official documentation shows a v3 batch with an array at the root of the request, while the local Go test `TestV3BatchThroughCall` uses an object of named commands. [In RU, both formats kept the order for reads](batch-v3-probe.md#ru). For a failing request, the portal returned no separate results. The SDK sends the array through a separate interface, `BatchV3` and `call_batch_v3`. `call("batch", …)` on a v3 client is rejected. [OAuth v3](oauth-v3.md) passed local checks and a [live read in RU](acceptance.md#oauth-v3-ru). In Global, a read and a v3 batch succeeded over OAuth on December 20, 2026. Automatic v3 pagination and `Idempotency-Key` are deferred until separate acceptance testing. The retry-safety flag in the SDK does not create an idempotency key on the server. Source: [REST 3.0 overview](https://apidocs.bitrix24.com/api-reference/rest-v3.html).
 
-**Deferred.** A synchronous facade, WASM, method catalog generation, ready-made token stores, web framework integrations, a distributed rate limiter and streaming of large files.
+**Deferred.** WASM, method catalog generation, ready-made token stores, web framework integrations, a distributed rate limiter and streaming of large files. The [synchronous client](blocking.md) is available with the `blocking` feature.
 
 ### Typed REST methods
 
-The reference points for the [comparison with the Go SDK](go-parity.md) are `main` at `cc2c420` and the snapshot of PR #25 at `235c4a7` with the packages `user`, `crm`, `tasks`, `restv3`. In Rust, the `typed` Cargo feature exposes method groups that borrow `&Client`. With `oauth` enabled, an additional group for events is available. Each group selects the REST method name, checks the version, serializes the parameters and extracts the expected result. The transport, session and attempt budget are shared. New or rare operations are available through `call` and `call_json` regardless of `typed`.
+The reference points for the [comparison with the Go SDK](go-parity.md) are `main` at `cc2c420` and the snapshot of PR #25 at `235c4a7` with the packages `user`, `crm`, `tasks`, `restv3`. In Rust, the `typed` Cargo feature exposes method groups that borrow `&Client`. With `oauth` enabled, the groups for events, options and placements are also available. Each group selects the REST method name, checks the version, serializes the parameters and extracts the expected result. The transport, session and attempt budget are shared. New or rare operations are available through `call` and `call_json` regardless of `typed`.
 
 | Group | Methods | Details |
 | --- | --- | --- |
@@ -44,14 +45,20 @@ The reference points for the [comparison with the Go SDK](go-parity.md) are `mai
 | `client.requisite_presets()` · v1 | `fields`, `get`, `list`, `countries`, `add`, `update`, `delete` | [Requisite presets and countries](typed-requisite-presets-v1.md) |
 | `client.preset_fields()` · v1 | `fields`, `available_to_add`, `get`, `list`, `add`, `update`, `delete` | [Preset fields](typed-preset-fields.md). The field key includes the preset ID |
 | `client.requisite_userfields()` · v1 | `get`, `list`, `add`, `update`, `delete` | [Definitions of requisite user fields](typed-requisite-userfields.md) |
+| `client.currencies()` · v1 | `fields`, `get`, `list`, `add`, `update`, `delete`, `base_get`, `base_set` | [CRM currencies](typed-currencies.md) |
+| `client.currency_localizations()` · v1 | `fields`, `get`, `set`, `delete` | [Currency localizations](typed-currency-localizations.md) |
+| `client.product_rows()` · v1 | `fields`, `get`, `list`, `get_available_for_payment`, `add`, `update`, `delete`, `set` | [CRM product rows](typed-product-rows.md). `set` replaces all rows of the owner |
+| `client.application()` · v1 | `info`, `scopes`, `method`, `feature` | [Application and portal info](typed-app.md), webhook or OAuth |
 | `client.crm().addresses(owner)` · v3 | `get`, `list`, `add`, `update`, `delete` | [Direct addresses](typed-owner-addresses.md) of a company and a contact. The owner type determines the route |
 | `client.crm().lead_addresses()` · v3 | `get`, `set`, `delete` | [The lead address](typed-lead-addresses.md) is identified by the lead ID |
-| `client.crm().address_list(…)` · v3 | `crm.address.list` | [General address list](typed-lead-addresses.md). Response parsing depends on the client version |
+| `client.crm().address_list(…)` · v3 | `crm.address.list` | [General address list](typed-lead-addresses.md), one page per call |
 | `client.crm().registration()` · v3 | [Search and registration by INN](typed-registration.md) | The INN is kept as a string. An error after the company is created is handled separately |
-| `client.crm().requisite_directory()` · v3 | [General requisite list and bank details by owner](typed-requisite-directory.md) | `crm.requisite.list` selects the contract by client version |
+| `client.crm().requisite_directory()` · v3 | [General requisite list and bank details by owner](typed-requisite-directory.md) | For `crm.requisite.list` in v1, use `client.requisites().list` |
 | `client.crm().selection()` · v3 | [Requisite selection in a deal](typed-requisite-selection.md) | Separate operations for the client and the seller. Clearing sends a zero ID |
 | `client.crm().requisites(owner)` · v3 | Reading [presets](typed-requisite-presets.md) and CRUD for three groups | [Requisites](typed-owner-requisites.md), [bank details](typed-bank-requisites.md) and [addresses](typed-requisite-addresses.md) for a company or a contact |
 | `client.events()` · v1 OAuth | `available`, `get`, `bind`, `unbind`, `test` | [Subscriptions](typed-events.md). Confirming delivery requires an incoming event |
+| `client.options()` · v1 OAuth | `app_get`, `app_set`, `user_get`, `user_set` | [Application and user options](typed-app.md#application-and-user-options) |
+| `client.placements()` · v1 OAuth | `list`, `get`, `bind`, `unbind` | [Placements](typed-app.md#placements) |
 | `client.crm()` · v3 | `get`, `list`, `add`, `update`, `delete` for deals, contacts, companies and [leads](typed-leads.md) | Creation returns a positive `Id`. [Update and delete](typed-crm-writes.md) read `result.result` |
 | `client.tasks()` · v3 | `get`, `list`, `add`, `update`, `delete`, five [result methods](typed-task-actions.md) | Creating a task and writing a result read `result.item`. Task update and delete read `result.result`, including `false` |
 
@@ -72,18 +79,21 @@ One package, one version and one HTTP client per authorization context. Clones o
 | `execute.rs`, `transport.rs` | Hidden | The first manages attempts and token refresh. The second makes one HTTP attempt through reqwest with rustls |
 | `response.rs`, `error.rs`, `id.rs` | `CallResult`, `Error`, `ApiError`, `Id`, `unwrap_key`, `is_empty` | Decode the envelope and metadata, keep the original result value |
 | `batch.rs`, `phpq.rs` | `Batch`, `BatchChunk`, `CmdId`, `CmdState`, `result_ref`, `BatchResult` | Validate the reference graph, encode commands and match responses. The PHP codec is internal |
+| `batch_v3.rs` | `BatchV3`, `BatchV3Slot`, `BatchV3Result`, `Client::call_batch_v3` | Sends an array of commands once, without retries, and matches results by position |
 | `pager.rs`, `multifield.rs` | `Pager`, `ScanOptions`, `Multifield` | Offset and ID strategies, a buffer, constructors for PHONE and EMAIL rows |
 | `multipart.rs` | `Upload`, `Client::call_multipart` | Builds a limited set of fields and files again for each allowed attempt |
-| [`typed/`](../src/typed/mod.rs) | `user`, `department`, `crm`, `crm::items`, `tasks`, `restv3` | Check the contract of a specific REST method |
+| [`typed/`](../src/typed/mod.rs) | A module for each method group, such as `user`, `crm` and `tasks`, and the common `restv3` types | Check the contract of a specific REST method |
 | `oauth/` | `oauth::Client`, `TokenSet`, `TokenStore`, `Session` | Exchanges the code, refreshes tokens and coordinates their persistence |
 | `app/` | `AppRequest`, `AppEvent`, `Verifier`, `Verified<T>` | Parses incoming data, checks which installation it belongs to and returns a verified context |
+| `blocking.rs` | `blocking::Client` | Wraps the asynchronous client and owns a Tokio runtime |
+| `testing.rs` | `testing::Portal`, `Reply`, `Call` | Runs a [local portal](test-portal.md) for tests with prepared responses |
 
 ### Dependencies and build
 
-- The default build without additional Cargo features includes webhooks, JSON, batch, both pagination modes and multifields. The core uses Tokio, reqwest, rustls, serde, serde_json, url and thiserror. An external project can connect the [local portal](test-portal.md) through `test-support`. `wiremock` then becomes a dependency of the library.
-- In [Cargo.toml](../Cargo.toml), `oauth` adds sessions, `app` includes `oauth` and event verification, `multipart` includes `reqwest/multipart` and `base64`. `typed` has no additional dependencies. [CI](../.github/workflows/ci.yml) checks 14 library configurations without dev dependencies. The matrix contains 12 combinations of authorization, files and typed methods, a separate `test-support` and all features together.
+- The default build without additional Cargo features includes webhooks, JSON, batch, both pagination modes and multifields. The core uses Tokio, reqwest, rustls, http, serde, serde_json, url and thiserror. An external project can connect the [local portal](test-portal.md) through `test-support`. `wiremock` then becomes a dependency of the library.
+- In [Cargo.toml](../Cargo.toml), `oauth` adds sessions, `app` includes `oauth` and event verification, `multipart` includes `reqwest/multipart` and `base64`. `typed` includes `base64`. `blocking` enables more Tokio features and adds no dependencies. [CI](../.github/workflows/ci.yml) checks 26 library configurations without dev dependencies: 24 combinations of authorization, files, typed methods and the synchronous client, a separate `test-support` and all features together.
 - Rust edition 2021, minimum compiler version 1.88 for the locked dependencies. MSRV and stable are checked on Linux, stable also on macOS and Windows.
-- The working import name is `bitrix24`. The public package name, organization and owner are approved before publication. If the names differ, `use bitrix24::…` is kept through `[lib]`.
+- The package is published on [crates.io](https://crates.io/crates/bitrix24) as `bitrix24`. The import name is the same.
 
 ### Call flow
 
@@ -144,11 +154,11 @@ async fn current_user(client: &Client) -> bitrix24::Result<Id> {
 
 `Client::with_call_timeout` sets the [call deadline](call-timeout.md), and `Pager::with_page_timeout` is available for a single page. Each batch chunk gets its own deadline.
 
-**Transport.** HTTPS is required for the portal and OAuth. Tests use a local server through a separate loopback constructor, available only when explicitly enabled in test code. The REST base URL contains no query, fragment or userinfo. The method name is one path segment. The proxy, root certificates and pool are configured with `ClientBuilder` methods, and reqwest types are not part of the public API. In 0.1 the `http_builder` method did this, in 0.2 it was removed. When it is built, the client disables redirects and applies the SDK timeouts. The defaults are 10 s to connect and 90 s per REST attempt, both configurable. The caller sets the total deadline of the operation. Interrupting a request does not cancel a write that has already started on the portal.
+**Transport.** HTTPS is required for the portal and OAuth. For tests with a local server, `ClientBuilder::allow_http_loopback` permits plain HTTP on loopback addresses only. The REST base URL contains no query, fragment or userinfo. The method name is one path segment. The proxy, root certificates and pool are configured with `ClientBuilder` methods, and reqwest types are not part of the public API. In 0.1 the `http_builder` method did this, in 0.2 it was removed. When it is built, the client disables redirects and applies the SDK timeouts. The defaults are 10 s to connect and 90 s per REST attempt, both configurable. The caller sets the total deadline of the operation. Interrupting a request does not cancel a write that has already started on the portal.
 
 ## 4. Retries and limits
 
-There is one budget for all REST attempts of one request, including the retry after an authorization refresh. By default, up to four sends including the first attempt, with delays of 1, 2, 4 s for temporary errors. For pagination the budget applies to a page, for a batch to one chunk. The `Retry-After` value is not shortened to fit a local limit. When the wait is longer than allowed, the SDK returns an error with a hint for the calling code.
+There is one budget for all REST attempts of one request, including the retry after an authorization refresh. By default, up to four sends including the first attempt, with delays of 1, 2, 4 s for temporary errors. For pagination the budget applies to a page, for a v1 batch to one chunk. A v3 batch is an exception: it is [sent once](batch-v3-probe.md) and never resent. After `expired_token` the session refreshes the pair, but the call still returns the error. The `Retry-After` value is not shortened to fit a local limit. When the wait is longer than allowed, the SDK returns an error with a hint for the calling code.
 
 | Situation | Executor decision |
 | --- | --- |
@@ -180,7 +190,7 @@ The result distinguishes five states. The order and IDs of commands are kept for
 
 `scan` supports lists with a unique numeric ID. The first release fixes the `crm.deal.list` profile and explicit settings for the path to the rows, the ID field name and the sort/filter key. It uses `start=-1` and the pairs `ASC / >ID` or `DESC / <ID`. The letter case of top-level `filter`, `order`, `start` is ignored, while duplicates and conflicts with the sorting or the filter bound are rejected. In batch v1, `serde_json` with `preserve_order` keeps the key order. The SDK requires a strict ID order and finishes on an empty page. The scan does not guarantee a snapshot of the database under concurrent changes.
 
-**CRM and files.** `Multifield::add/set/delete` serializes one row. Update and delete require the row ID, delete sends `DELETE=Y`. Multipart needs a field name, a file name, bytes and a limit on the total size that is checked before sending. The default limit is 16 MiB for the sum of text values and file contents without MIME framing. It is changed through `Upload::limit`. On an OAuth refresh, the form is created again from the same bytes. Methods with base64 in JSON are called through the regular `call`. For [CRM templates](acceptance.md#docx), use `Upload::base64_file`. The limit includes the name and the size after encoding.
+**CRM and files.** `Multifield::add/set/delete` serializes one row. Update and delete require the row ID, delete sends `DELETE=Y`. Multipart needs a field name, a file name, bytes and a limit on the total size that is checked before sending. The default limit is 16 MiB for the sum of text values and file contents without MIME framing. It is changed through `Upload::limit`. On an OAuth refresh, the form is created again from the same bytes. Methods with base64 in JSON are called through the regular `call`. For [CRM templates](typed-templates.md), use `TemplateFile::from_bytes` in JSON or `Upload::base64_file` in multipart. The limit includes the name and the size after encoding.
 
 ## 6. OAuth and applications
 
@@ -188,7 +198,7 @@ The result distinguishes five states. The order and IDs of commands are kept for
 
 1. The application creates a one-time `state`, checks it in the callback and calls `oauth::Client::exchange_code`. The client secret is available only to the authorization transport. Trusted application configuration selects the region.
 2. `TokenSet` stores the full pair, the lifetime, the confirmed endpoint and the identifiers. The storage key includes `client_id`, `member_id`, `user_id` and the identifier of an independent grant if the user has several sessions. A separate installation key for events consists of `client_id` and `member_id`.
-3. `TokenStore: Send + Sync` provides asynchronous loading and conditional saving of the **entire** pair by version. The store is passed as `Arc<dyn TokenStore>`, and its methods return `Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>`. The refresh task owns a clone of the Arc and the request data, so it satisfies `Send + 'static`. The calling application implements the store. An in-memory implementation is enough for examples. `Session` connects the store, the trusted configuration and the current token generation. `TokenStore::before_refresh` is called before an automatic refresh or `Session::refresh_now()`. By default it does nothing. The acceptance example saves a mark that the exchange has started, clears it together with writing the new pair and blocks reuse of the previous pair after an interruption.
+3. `TokenStore: Send + Sync` provides asynchronous loading and conditional saving of the **entire** pair by version. The store is passed as `Arc<dyn TokenStore>`, and its methods return `Pin<Box<dyn Future<Output = Result<T, StoreError>> + Send + 'a>>`. The refresh task owns a clone of the Arc and the request data, so it satisfies `Send + 'static`. The calling application implements the store. An in-memory implementation is enough for examples. `Session` connects the store, the trusted configuration and the current token generation. `TokenStore::before_refresh` is called before an automatic refresh or `Session::refresh_now()`. By default it does nothing. The acceptance example saves a mark that the exchange has started, clears it together with writing the new pair and blocks reuse of the previous pair after an interruption.
 4. When the token expires, one request initiates the refresh for its generation. The others wait for the same result. A late response of an old generation uses the pair that has already been refreshed. The pair is rotated in a shared Tokio task, which is not cancelled when the first waiter leaves. A separate mutex serializes only the refresh tasks. The state read lock is released before the network operation and the store access.
 5. Before publishing a new pair, the SDK checks the installation and the user and saves the pair. On a version conflict, it rereads the confirmed state. On a write error, it holds the received pair for another save, blocks new calls with the outdated pair and returns an error. Retrying the save through `Session::retry_save()` does not make another exchange. If the process ended before the save or the exchange response was lost, the application restores the session from the last confirmed version. If it cannot be restored, a new login is needed.
 
