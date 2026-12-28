@@ -11,9 +11,9 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 REPO = "bitrix24/b24rustsdk"
-SHA = "f3d55a89207b07fa440385af3de889b50cbe1d65"
-DIGEST = "f45f6524464bb94cc3ba6b19b8cf7834632446859890dc6beec2c37d33445cec"
-VERSION = "0.1.0"
+SHA = "0be3248d56c9a56d760764f9b46e2b5c656ce4b0"
+DIGEST = "6553cbf07d762511b8ab0779bb6a818260a8d3fed0c69ca510caad0e22533d99"
+VERSION = "0.2.0"
 TAG = "v" + VERSION
 
 
