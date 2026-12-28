@@ -10,6 +10,9 @@ license = "MIT"
 publish = ["crates-io"]
 exclude = ["/.github", "/.gitattributes", "/.gitignore", "/benches/results"]
 
+[package.metadata.docs.rs]
+all-features = true
+
 [features]
 default = []
 typed = ["dep:base64"]

@@ -1,5 +1,9 @@
 # Change log
 
+## Unreleased
+
+- The documentation on docs.rs covers every feature, including `typed`, `oauth`, `app`, `blocking`, `multipart` and `test-support`. The 0.1.0 and 0.2.0 pages show only the default API.
+
 ## 0.2.0
 
 This release prepares the public API for 1.0. After 1.0, minor releases may add fields to responses and errors, values to most enums, and optional fields to request types.

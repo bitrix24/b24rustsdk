@@ -2,9 +2,10 @@
 from pathlib import Path
 import tarfile
 import tempfile
+import tomllib
 import unittest
 
-from verify_package import package_sources, verify_inventory
+from verify_package import ROOT, package_sources, verify_inventory
 
 
 class InventoryTests(unittest.TestCase):
@@ -35,6 +36,14 @@ class InventoryTests(unittest.TestCase):
         for invalid in (files + ["demo/extra"], files[:1], files + files, ["other/Cargo.toml", files[1]]):
             with self.subTest(invalid=invalid), self.assertRaises(SystemExit):
                 self.check_paths(invalid)
+
+
+class ManifestTests(unittest.TestCase):
+    def test_docs_rs_builds_every_feature(self):
+        # docs.rs builds default features only unless the manifest says otherwise.
+        package = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["package"]
+        docs_rs = package.get("metadata", {}).get("docs", {}).get("rs", {})
+        self.assertIs(docs_rs.get("all-features"), True)
 
 
 if __name__ == "__main__":
