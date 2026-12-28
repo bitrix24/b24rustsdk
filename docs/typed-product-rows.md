@@ -1,21 +1,21 @@
-# Товарные позиции CRM в REST v1
+# CRM product rows in REST v1
 
-Включите Cargo feature `typed` и используйте `client.product_rows()` с клиентом REST v1 и правами `crm`. В официальной документации эти восемь методов отмечены как устаревшие. Они доступны в SDK для совместимости. На адресе REST 3.0 SDK возвращает `Error::V3Unsupported` до проверки параметров и до HTTP.
+Enable the `typed` Cargo feature and use `client.product_rows()` with a REST v1 client and `crm` permissions. The official documentation marks these eight methods as deprecated. They are available in the SDK for compatibility. With a REST 3.0 endpoint, the SDK returns `Error::V3Unsupported` before checking the parameters and before any HTTP request.
 
-`Owner::new("D", Id(21))` указывает на сделку 21. В `ownerType` передавайте краткий код типа, например `L`, `D`, `Q`, `SI` или `T80` для смарт-процесса с `entityTypeId` 128. У каждой товарной позиции свой `id`. Отдельное поле `productId` связывает позицию с товаром каталога.
+`Owner::new("D", Id(21))` points to deal 21. In `ownerType`, pass the short type code, for example `L`, `D`, `Q`, `SI`, or `T80` for a smart process with `entityTypeId` 128. Each product row has its own `id`. The separate `productId` field links the row to a catalog product.
 
-| Вызов | Метод и параметры JSON | Успешный результат |
+| Call | Method and JSON parameters | Successful result |
 | --- | --- | --- |
-| `fields()` | [crm.item.productrow.fields](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-fields.html) без параметров | `Fields` из `result.fields`, словарь описаний `Field` по коду |
-| `get(id)` | [crm.item.productrow.get](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-get.html) принимает `id` позиции | `ProductRow` из `result.productRow` |
-| `list(&params)` | [crm.item.productrow.list](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-list.html) требует `filter` с `=ownerType` и `=ownerId`, поддерживает `order` и `start` | `ListResult` с `product_rows` из `result.productRows` и внешними `next`, `total` |
-| `add(&owner, &fields)` | [crm.item.productrow.add](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-add.html) принимает `ownerType`, `ownerId` и значения позиции внутри `fields` | Созданная `ProductRow` из `result.productRow` |
-| `update(id, &fields)` | [crm.item.productrow.update](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-update.html) принимает `id` и `fields` | `Some(ProductRow)` из `result.productRow`. Для пустого `fields` сервер возвращает `result: null`, SDK возвращает `None` |
-| `delete(id)` | [crm.item.productrow.delete](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-delete.html) принимает `id` позиции | `()` только при явном `"result": null` |
-| `set(&owner, &rows)` | [crm.item.productrow.set](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-set.html) принимает `ownerType`, `ownerId` и массив `productRows` на верхнем уровне | Весь сохранённый набор `Vec<ProductRow>` из `result.productRows` |
-| `get_available_for_payment(&owner)` | [crm.item.productrow.getAvailableForPayment](https://apidocs.bitrix24.ru/api-reference/crm/universal/product-rows/crm-item-productrow-get-available-for-payment.html) принимает `ownerType` и `ownerId` на верхнем уровне | `Vec<ProductRow>` из `result.productRows` без разбивки на страницы. В `quantity` остаётся количество, которое ещё можно включить в оплату |
+| `fields()` | [crm.item.productrow.fields](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-fields.html) without parameters | `Fields` from `result.fields`, a map of `Field` descriptions by code |
+| `get(id)` | [crm.item.productrow.get](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-get.html) takes the row `id` | `ProductRow` from `result.productRow` |
+| `list(&params)` | [crm.item.productrow.list](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-list.html) requires a `filter` with `=ownerType` and `=ownerId`, supports `order` and `start` | `ListResult` with `product_rows` from `result.productRows` and the outer `next`, `total` |
+| `add(&owner, &fields)` | [crm.item.productrow.add](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-add.html) takes `ownerType`, `ownerId` and the row values inside `fields` | The created `ProductRow` from `result.productRow` |
+| `update(id, &fields)` | [crm.item.productrow.update](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-update.html) takes `id` and `fields` | `Some(ProductRow)` from `result.productRow`. For empty `fields`, the server returns `result: null` and the SDK returns `None` |
+| `delete(id)` | [crm.item.productrow.delete](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-delete.html) takes the row `id` | `()` only for an explicit `"result": null` |
+| `set(&owner, &rows)` | [crm.item.productrow.set](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-set.html) takes `ownerType`, `ownerId` and the `productRows` array at the top level | The entire saved set `Vec<ProductRow>` from `result.productRows` |
+| `get_available_for_payment(&owner)` | [crm.item.productrow.getAvailableForPayment](https://apidocs.bitrix24.com/api-reference/crm/universal/product-rows/crm-item-productrow-get-available-for-payment.html) takes `ownerType` and `ownerId` at the top level | `Vec<ProductRow>` from `result.productRows` without splitting into pages. `quantity` holds the quantity that can still be included in a payment |
 
-## Чтение
+## Reading
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -30,15 +30,15 @@ async fn page(client: &Client, start: Option<i64>) -> Result<ListResult> {
 }
 ```
 
-SDK добавляет условия по владельцу. В `filter` можно задать сравнения по `id` и `productId` с префиксами `=`, `!=`, `>`, `>=`, `<`, `<=` или без префикса. Массив ID принимает только `@id`. Портал может молча пропустить неподдерживаемое условие или сортировку. SDK проверяет ключи до отправки и сверяет полученные ID с точными условиями и списком `@id`. У метода нет параметра `select`.
+The SDK adds the owner conditions. In `filter`, you can set comparisons on `id` and `productId` with the prefixes `=`, `!=`, `>`, `>=`, `<`, `<=` or without a prefix. Only `@id` takes an array of IDs. The portal can silently skip an unsupported condition or sort key. The SDK checks the keys before sending and checks the received IDs against the exact conditions and the `@id` list. The method has no `select` parameter.
 
-Размер страницы составляет 50 записей. Для следующей страницы передайте смещение из `next`. Отсутствие `next` означает конец выборки. При `start: Some(-1)` портал пропускает подсчёт `total`. Пустой массив даёт пустой вектор, пропущенный счётчик даёт `None`, нулевой даёт `Some(0)`.
+The page size is 50 records. For the next page, pass the offset from `next`. An absent `next` means the end of the selection. With `start: Some(-1)`, the portal skips counting `total`. An empty array gives an empty vector, an omitted count gives `None`, a zero count gives `Some(0)`.
 
-В ответах ID приходят числами и десятичными строками. SDK требует положительный `id` позиции. Для `get` и непустого `update` он сверяет ID с запрошенным. Если запрос задаёт владельца, SDK сверяет с ним `ownerType` и `ownerId` как внутри позиции, так и в самом объекте `result`. При `add` и `update` SDK сравнивает `productId`, если он указан и в запросе, и в ответе. Пропуск необязательного поля и JSON `null` дают `None`. В `ProductRow.raw` и `Field.raw` остаётся исходный JSON со всеми дополнительными полями. Не записывайте его в журнал. Методам записи передавайте `ProductRowFields`, чтобы отправлять только доступные для изменения поля.
+In responses, IDs arrive as numbers and decimal strings. The SDK requires a positive row `id`. For `get` and a non-empty `update`, it checks the ID against the requested one. If the request sets the owner, the SDK checks `ownerType` and `ownerId` against it, both inside the row and in the `result` object itself. On `add` and `update`, the SDK compares `productId` if it is present in both the request and the response. An omitted optional field and JSON `null` become `None`. `ProductRow.raw` and `Field.raw` keep the original JSON with all additional fields. Do not log it. Pass `ProductRowFields` to the write methods so that only the fields that can be changed are sent.
 
-## Цена, количество и налог
+## Price, quantity and tax
 
-`Decimal` принимает JSON-число или строку с числом в том же формате. SDK сохраняет запись числа без преобразования в `f64` и отправляет его числом. Для точных значений задавайте десятичный текст сразу. Преобразование через `serde_json::Value` может округлить дробь.
+`Decimal` accepts a JSON number or a string with a number in the same format. The SDK keeps the notation of the number without converting it to `f64` and sends it as a number. For exact values, supply the decimal text directly. Conversion through `serde_json::Value` can round the fraction.
 
 ```rust
 use bitrix24::typed::product_rows::Decimal;
@@ -49,7 +49,7 @@ assert_eq!(serde_json::to_string(&price)?, price.as_str());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-Для `add` и каждой строки `set` укажите `product_id` или `product_name`. Если отправлено только название, SDK отклоняет ответ с ненулевым `productId`. При частичном `update` отсутствие `product_id` сохраняет текущую привязку. Произвольная позиция может иметь только название, даже если в метаданных `productId` помечен обязательным. Задайте цену явно, иначе при создании CRM поставит ноль даже для товара из каталога. Тип скидки `1` означает сумму, `2` означает процент.
+For `add` and for each `set` row, specify `product_id` or `product_name`. If only the name was sent, the SDK rejects a response with a nonzero `productId`. In a partial `update`, an absent `product_id` keeps the current link. A free-form row can have only a name, even if `productId` is marked as required in the metadata. Set the price explicitly. Otherwise, on creation CRM sets it to zero even for a catalog product. Discount type `1` means an amount, `2` means a percentage.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -75,11 +75,11 @@ async fn remove_tax(client: &Client, id: Id) -> Result<Option<ProductRow>> {
 }
 ```
 
-При обновлении SDK отправляет только заданные поля. Для `tax_rate` значение `None` сохраняет текущую ставку, `Some(None)` снимает налог, `Some(Some("0".parse()?))` устанавливает нулевую ставку. Название ставки `tax_name` задаётся отдельно. Флаги `YesNo` передаются как `Y` и `N`.
+On update, the SDK sends only the fields that are set. For `tax_rate`, the value `None` keeps the current rate, `Some(None)` removes the tax, and `Some(Some("0".parse()?))` sets a zero rate. The name of the rate, `tax_name`, is set separately. `YesNo` flags are passed as `Y` and `N`.
 
-## Полная замена и удаление
+## Full replacement and deletion
 
-**`set` заменяет все позиции владельца. Вызов с `&[]` очищает весь набор.** Удаление позиции через `delete` или исключение из `set` затрагивает и её строки в оплатах. Чтобы добавить один товар, используйте `add`. Для изменения одной строки используйте `update`.
+**`set` replaces all rows of the owner. A call with `&[]` clears the entire set.** Deleting a row with `delete` or leaving it out of `set` also affects its rows in payments. To add one product, use `add`. To change one row, use `update`.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -99,14 +99,14 @@ async fn replace_all(client: &Client, owner: &Owner) -> Result<Vec<ProductRow>> 
 }
 ```
 
-В `SetRow.id` можно передать ID существующей позиции. Если он принадлежит другому объекту или устарел, портал может создать новую позицию. Используйте ID из ответа. SDK проверяет весь набор перед HTTP, допускает несколько строк с одним товаром и проверяет число сохранённых строк и уникальность их ID.
+In `SetRow.id`, you can pass the ID of an existing row. If it belongs to another object or is stale, the portal can create a new row. Use the ID from the response. The SDK checks the entire set before any HTTP request, allows several rows with the same product, and checks the number of saved rows and the uniqueness of their IDs.
 
-Порядок строк в ответе `set` может измениться. Для позиций с сохранившимся `id` SDK сверяет товар по этой позиции. Для остальных учитывает, сколько раз каждый товар встречается в наборе. Если в ответе у строки нет `productId`, она может соответствовать одной запрошенной позиции. SDK возвращает строки в порядке ответа и не подставляет пропущенные значения из запроса.
+The order of rows in the `set` response can change. For rows whose `id` was kept, the SDK checks the product on that row. For the others, it takes into account how many times each product occurs in the set. If a row in the response has no `productId`, it can match one requested row. The SDK returns the rows in response order and does not fill in omitted values from the request.
 
-Методы `set` и `get_available_for_payment` возвращают весь набор сразу. Любое значение `next`, включая ноль, или расхождение `total` с числом полученных позиций приводит к `Error::Protocol`. Отсутствие `total` допустимо.
+The `set` and `get_available_for_payment` methods return the entire set at once. Any `next` value, including zero, or a mismatch between `total` and the number of received rows leads to `Error::Protocol`. An absent `total` is allowed.
 
-## Ошибки и повторы
+## Errors and retries
 
-`fields`, `get`, `list` и `get_available_for_payment` используют `CallOptions::idempotent()`. После обрыва соединения или HTTP 502 без кода API клиент может повторить чтение. Для `add`, `update`, `delete` и `set` действует стандартная политика записи. При таком сбое повтор не выполняется. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах лимита попыток.
+`fields`, `get`, `list` and `get_available_for_payment` use `CallOptions::idempotent()`. After a dropped connection or HTTP 502 without an API code, the client can retry a read. `add`, `update`, `delete` and `set` follow the standard write policy. On such a failure, no retry is made. An explicit `QUERY_LIMIT_EXCEEDED` rejection can be retried within the attempt limit.
 
-Противоречивый ответ, неподходящая структура результата или `null` после непустого обновления дают `Error::Protocol`. Запись могла выполниться. Перед ручным повтором проверьте состояние через `get` или `list`.
+A contradictory response, an unsuitable result structure or `null` after a non-empty update gives `Error::Protocol`. The write may have been performed. Before you retry manually, check the state with `get` or `list`.

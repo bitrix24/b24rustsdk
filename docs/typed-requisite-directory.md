@@ -1,22 +1,22 @@
-# Списки реквизитов и банковских счетов в REST 3.0
+# Lists of requisites and bank accounts in REST 3.0
 
-Включите Cargo feature `typed` и используйте клиент REST v3 со скоупом `crm`. Сервис `client.crm().requisite_directory()` возвращает одну страницу за вызов.
+Enable the Cargo feature `typed` and use a REST v3 client with the `crm` scope. The `client.crm().requisite_directory()` service returns one page per call.
 
-| Метод SDK | Когда использовать | Тип строки |
+| SDK method | When to use | Row type |
 | --- | --- | --- |
-| [`list(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-requisite-list-rest-v3.html) | Поиск по реквизитам всех компаний и контактов, включая свои компании. Нужны права администратора | `DirectoryRequisite` |
-| [`company_banks(company_id, &params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-bank-requisite-list-rest-v3.html) | Счета по всем реквизитам одной компании. Нужен доступ на просмотр компании | `BankRequisite` |
-| [`contact_banks(contact_id, &params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-bank-requisite-list-rest-v3.html) | Счета по всем реквизитам одного контакта. Нужен доступ на просмотр контакта | `BankRequisite` |
+| [`list(&params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-requisite-list-rest-v3.html) | Search the requisites of all companies and contacts, including your own companies. Administrator permissions are required | `DirectoryRequisite` |
+| [`company_banks(company_id, &params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-bank-requisite-list-rest-v3.html) | Accounts across all requisites of one company. View access to the company is required | `BankRequisite` |
+| [`contact_banks(contact_id, &params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-bank-requisite-list-rest-v3.html) | Accounts across all requisites of one contact. View access to the contact is required | `BankRequisite` |
 
-## Найти реквизиты компаний
+## Find company requisites
 
-В общем списке владельца задаёт пара `ownerTypeId` и `ownerId`. Для контакта тип равен `3`, для компании — `4`. Без `select` сервер возвращает только `id`. Вложенные `addresses` и `bankRequisites` доступны [при запросе реквизитов конкретного владельца](typed-owner-requisites.md).
+In the general list, the pair `ownerTypeId` and `ownerId` identifies the owner. The type is `3` for a contact and `4` for a company. Without `select`, the server returns only `id`. The nested `addresses` and `bankRequisites` are available [when requesting the requisites of a specific owner](typed-owner-requisites.md).
 
-`filter` содержит массив [условий и групп REST 3.0](https://apidocs.bitrix24.ru/api-reference/rest-v3.html). SDK передаёт группы с массивом `conditions` без изменений. На любом уровне вложенности ключ `type` можно пропустить. Если ключ указан, допустима только строка `"filter"`. При другом значении, включая `null`, SDK возвращает `Error::Params` до отправки запроса.
+`filter` contains an array of [REST 3.0 conditions and groups](https://apidocs.bitrix24.com/api-reference/rest-v3.html). The SDK sends groups with a `conditions` array unchanged. At any nesting level, you can omit the `type` key. If the key is specified, only the string `"filter"` is allowed. For any other value, including `null`, the SDK returns `Error::Params` before sending a request.
 
-Доступные поля зависят от метода. Например, фильтр по `inn` поддерживается, а по `name` отклоняется. Сортировка доступна по `ownerId` и `id` в порядке приоритета, указанном в `Order`.
+The available fields depend on the method. For example, a filter by `inn` is supported, and a filter by `name` is rejected. Sorting is available by `ownerId` and `id` in the priority order specified in `Order`.
 
-Для `ownerTypeId` сравнение принимает одно число, `in` — непустой массив, а `between` — две границы в массиве. Допустимы только числа `3` и `4`. Сокращённая запись `["ownerTypeId", [3, 4]]` равнозначна `["ownerTypeId", "in", [3, 4]]`. Неверная форма операнда даёт `Error::Params` до HTTP, в том числе внутри группы.
+For `ownerTypeId`, a comparison takes one number, `in` takes a nonempty array, and `between` takes two bounds in an array. Only the numbers `3` and `4` are allowed. The short form `["ownerTypeId", [3, 4]]` is equivalent to `["ownerTypeId", "in", [3, 4]]`. An invalid operand shape gives `Error::Params` before any HTTP request, including inside a group.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -35,11 +35,11 @@ async fn companies(client: &Client, offset: u64) -> Result<Vec<DirectoryRequisit
 }
 ```
 
-## Получить счета владельца
+## Get the accounts of an owner
 
-Передайте положительный ID компании или контакта и оставьте `ListParams.filter` равным `None`. SDK сформирует единственное плоское условие `["companyId","=",12]` либо `["contactId","=",27]`. Внешний массив и дополнительные условия для этих методов недопустимы.
+Pass a positive company or contact ID and leave `ListParams.filter` equal to `None`. The SDK builds a single flat condition `["companyId","=",12]` or `["contactId","=",27]`. An outer array and additional conditions are not allowed for these methods.
 
-В `select` можно включать `requisiteId`, чтобы сгруппировать счета по реквизиту. Поля `companyId` и `contactId` для выбора недоступны. Без `select` состав банковских полей зависит от [страны шаблона](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html). Сортировать можно по `id`, `name` и банковским полям. Сортировка по `requisiteId` недоступна. Для счетов одного конкретного реквизита используйте [`bank_list`](typed-bank-requisites.md).
+You can include `requisiteId` in `select` to group accounts by requisite. The fields `companyId` and `contactId` cannot be selected. Without `select`, the set of bank fields depends on the [preset country](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html). You can sort by `id`, `name` and bank fields. Sorting by `requisiteId` is not available. For the accounts of one specific requisite, use [`bank_list`](typed-bank-requisites.md).
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -60,11 +60,11 @@ async fn accounts(client: &Client) -> Result<(Vec<BankRequisite>, Vec<BankRequis
 }
 ```
 
-## Страница и ошибки
+## Page and errors
 
-- Для следующей страницы задайте `offset` с учётом числа уже прочитанных строк. Допустимы смещения от нуля и положительный `limit`. Параметр `page` и повтор одного ключа сортировки дают `Error::Params` до HTTP.
-- Все три метода ожидают объект `result` с массивом объектов `items`. Пустой массив даёт пустой `Vec`. Неверная форма или недопустимый идентификатор дают `Error::Protocol` для всей страницы.
-- При явном `select` можно опустить идентификаторы. Выбранные `id`, `ownerId`, `presetId` и `requisiteId` должны быть положительными.
-- Без `select` или при выборе `name` банковская запись должна содержать [непустое название счёта](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-add-rest-v3.html). Пропуск поля, `null`, пустая строка или одни пробелы приводят к ошибке всей страницы. Название банка `bankName` может быть `null`.
-- Для остальных необязательных полей пропуск и `null` дают `None`. Исходная строка со всеми дополнительными полями доступна в `raw`. Не записывайте её в журнал.
-- На REST v1 все три метода возвращают `Error::V1Unsupported` до HTTP. Чтения используют политику повторов клиента, в том числе при HTTP 502, и [общий таймаут вызова](call-timeout.md).
+- For the next page, set `offset` according to the number of rows already read. Offsets from zero and a positive `limit` are allowed. The `page` parameter and a repeated sort key give `Error::Params` before any HTTP request.
+- All three methods expect a `result` object with an `items` array of objects. An empty array gives an empty `Vec`. An invalid shape or an invalid ID gives `Error::Protocol` for the whole page.
+- With an explicit `select`, you can omit the IDs. The selected `id`, `ownerId`, `presetId` and `requisiteId` must be positive.
+- Without `select` or when `name` is selected, a bank record must contain a [nonempty account name](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-add-rest-v3.html). An omitted field, `null`, an empty string or only spaces cause an error for the whole page. The bank name `bankName` can be `null`.
+- For the other optional fields, a missing value and `null` give `None`. The original row with all additional fields is available in `raw`. Do not log it.
+- On REST v1, all three methods return `Error::V1Unsupported` before any HTTP request. Reads use the client retry policy, including on HTTP 502, and the [overall call timeout](call-timeout.md).

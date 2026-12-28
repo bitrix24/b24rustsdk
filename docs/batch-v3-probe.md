@@ -1,72 +1,72 @@
-# Как проверить batch в REST 3.0
+# How to check batch in REST 3.0
 
-Эксперимент с REST v3 batch изолирован в [примере](../examples/batch_v3_probe.rs). По его итогам в SDK появился [`BatchV3`](#ru) для формата массива. [Проверка на облачном портале RU](#ru) показала, что сервер принимает оба варианта. При ошибке проверка не получила отдельных результатов команд.
+The REST v3 batch experiment is isolated in an [example](../examples/batch_v3_probe.rs). Based on its results, the SDK gained [`BatchV3`](#ru) for the array format. A [check on a RU cloud portal](#ru) showed that the server accepts both variants. On an error, the check received no separate command results.
 
-**Проверка `call_batch_v3` в RU.** Пакеты из чтений и записей и пакет из 50 команд прошли через вебхук. Пакет из `crm.contact.add` и следующей за ней некорректной команды вернул HTTP 400 без результатов команд, но контакт был создан: портал выполняет команды по порядку и не откатывает пакет. Поэтому SDK помечает все команды `Unknown` и не повторяет пакет. Портал принял и пакеты из 51, 100 и 101 чтения, ограничение SDK в 50 команд консервативное.
+**`call_batch_v3` check in RU.** Batches of reads and writes and a batch of 50 commands succeeded over a webhook. A batch of `crm.contact.add` followed by an invalid command returned HTTP 400 without command results, but the contact was created: the portal runs commands in order and does not roll back the batch. So the SDK marks all commands `Unknown` and does not retry the batch. The portal also accepted batches of 51, 100 and 101 reads, so the SDK limit of 50 commands is conservative.
 
 <a id="ru"></a>
-## Решение P2 после живой проверки
+## P2 decision after the live check
 
-На тестовом портале в RU два прогона по восемь запросов дали одинаковый результат. Для сверки использовались ID и признаки основного шаблона.
+On a test portal in RU, two runs of eight requests each gave the same result. IDs and default preset flags were used for comparison.
 
-| Тело запроса | Компания, контакт | Контакт, компания | Ошибка сортировки между чтениями |
+| Request body | Company, contact | Contact, company | Sort error between reads |
 | --- | --- | --- | --- |
-| Массив команд из документации | HTTP 200, порядок сохранён | HTTP 200, порядок сохранён | HTTP 400, ошибка всего пакета |
-| Объект с именованными командами из теста Go | HTTP 200, порядок сохранён | HTTP 200, порядок сохранён | HTTP 400, ошибка всего пакета |
+| Array of commands from the documentation | HTTP 200, order kept | HTTP 200, order kept | HTTP 400, error of the whole batch |
+| Object with named commands from the Go test | HTTP 200, order kept | HTTP 200, order kept | HTTP 400, error of the whole batch |
 
-В обоих случаях код ошибки — `BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION`. Отдельных результатов нет. Нельзя заключить, какие команды сервер успел выполнить и был ли откат. Все команды читали настройки. Запись, OAuth и Global здесь не проверяли.
+In both cases the error code is `BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION`. There are no separate results. It is impossible to conclude which commands the server managed to run and whether there was a rollback. All commands read settings. Writes, OAuth and Global were not checked here.
 
-В живом прогоне проверялись код общей ошибки и различимость контролей. После ревью пример дополнительно требует, чтобы наборы ID совпадали, JSON не содержал повторяющихся ключей и единственное поле в `error.validation` было `name`. Эти дополнительные условия проверены на локальных ответах. Исходные ответы портала не сохранялись, поэтому точное поле живой ошибки осталось неподтверждённым.
+The live run checked the code of the overall error and that the controls could be told apart. After a review, the example additionally requires that the ID sets match, that the JSON contains no duplicate keys and that the only field in `error.validation` is `name`. These additional conditions were checked on local responses. The original portal responses were not saved, so the exact field of the live error remained unconfirmed.
 
-**Решение для 0.1.** Batch REST 3.0 поддержан отдельным интерфейсом `BatchV3`, API v1 `Batch` не меняется. Обычный `call("batch", …)` на клиенте v3 по-прежнему возвращает `Error::V3Unsupported("batch")`.
+**Decision for 0.1.** REST 3.0 batch is supported by a separate interface, `BatchV3`. The v1 `Batch` API does not change. A regular `call("batch", …)` on a v3 client still returns `Error::V3Unsupported("batch")`.
 
-- Только формат массива. `BatchV3::add(method, &query)` возвращает `BatchV3Slot` — позицию команды. Результат читается через `BatchV3Result::decode::<T>(slot)` или `get(slot)`. Слот другого пакета даёт `Error::Batch`. Клон `BatchV3` — отдельный пакет с новым идентификатором: слоты оригинала к результатам клона не подходят. Порядок ключей `query` сохраняется в отправленных байтах.
-- До HTTP проверяются: клиент v3 (вебхук `/rest/api/{user}/{key}/` или `Client::from_session_v3`), иначе `Error::V1Unsupported("call_batch_v3")`; непустой пакет; не более `MAX_BATCH_V3_COMMANDS` = 50 команд; имя метода и запрет вложенного `batch`. Документация REST 3.0 лимит не публикует. Число 50 взято из v1 и JS SDK, где 51 команда на коробочной сборке прошла, — это не граница сервера.
-- OAuth: тело-массив не может содержать `auth`, поэтому токен идёт в заголовке `Authorization: Bearer`. Так же делает JS SDK на сервере. Для Rust SDK заголовок проверен на wiremock и вживую в RU, пакет v3 через OAuth прошёл и в Global, см. [результаты приёмки](acceptance.md#oauth-v3-ru).
-- Ответ: HTTP 2xx, `result` — массив ровно той же длины, ни один элемент не содержит `error` или `error_description` верхнего уровня со значением, отличным от `null`. Иначе `Error::Protocol`.
-- Любая ошибка возвращает `Error::BatchV3 { partial, source, .. }` с исходной ошибкой REST, транспорта или протокола в `source`. Если запрос точно не ушёл (неверный заголовок токена, ошибка OAuth-сессии, нулевой таймаут вызова), все команды `CmdState::NotSent`. Иначе все команды `CmdState::Unknown`.
-- Повторов нет. SDK не отправляет пакет повторно ни после таймаута, обрыва или 5xx, ни после `QUERY_LIMIT_EXCEEDED` и `expired_token`. Неизвестно, проверяет ли портал лимит и токен один раз на входе или перед каждой командой. Повтор после частичных записей дал бы дубли. Вызывающий сам решает, повторять ли пакет. Для OAuth: после `expired_token` сессия обновляет токен до возврата ошибки, следующий `call_batch_v3` уйдёт с новым токеном. Если обновить не удалось, следующий вызов вернёт `Error::OAuth`.
+- Array format only. `BatchV3::add(method, &query)` returns a `BatchV3Slot`, the position of the command. Read the result through `BatchV3Result::decode::<T>(slot)` or `get(slot)`. A slot of another batch gives `Error::Batch`. A clone of `BatchV3` is a separate batch with a new identity: slots of the original do not fit the results of the clone. The key order of `query` is kept in the sent bytes.
+- Checked before any HTTP request: a v3 client (webhook `/rest/api/{user}/{key}/` or `Client::from_session_v3`), otherwise `Error::V1Unsupported("call_batch_v3")`; a non-empty batch; no more than `MAX_BATCH_V3_COMMANDS` = 50 commands; the method name and the ban on a nested `batch`. The REST 3.0 documentation does not publish a limit. The number 50 is taken from v1 and the JS SDK, where 51 commands passed on an on-premise build. It is not a server limit.
+- OAuth: an array body cannot contain `auth`, so the token goes in the `Authorization: Bearer` header. The JS SDK does the same when it runs server-side. For the Rust SDK, the header was checked on wiremock and live in RU, and a v3 batch over OAuth also succeeded in Global, see the [acceptance results](acceptance.md#oauth-v3-ru).
+- Response: HTTP 2xx, `result` is an array of exactly the same length, and no element contains a top-level `error` or `error_description` with a value other than `null`. Otherwise `Error::Protocol`.
+- Any error returns `Error::BatchV3 { partial, source, .. }` with the original REST, transport or protocol error in `source`. If the request was definitely not sent (an invalid token header, an OAuth session error, a zero call timeout), all commands are `CmdState::NotSent`. Otherwise all commands are `CmdState::Unknown`.
+- There are no retries. The SDK does not resend the batch after a timeout, a dropped connection or 5xx, nor after `QUERY_LIMIT_EXCEEDED` and `expired_token`. It is unknown whether the portal checks the limit and the token once on entry or before each command. A retry after partial writes would create duplicates. The caller decides whether to retry the batch. For OAuth: after `expired_token` the session refreshes the token before the error is returned, so the next `call_batch_v3` goes out with the new token. If the refresh failed, the next call returns `Error::OAuth`.
 
-Откат пакета не гарантирован: в RU запись из пакета, завершившегося HTTP 400, сохранилась, см. [результаты приёмки](acceptance.md#oauth-v3-ru). Перед повтором пакета с записями сверяйте состояние на портале.
+A batch rollback is not guaranteed: in RU, a write from a batch that ended with HTTP 400 persisted, see the [acceptance results](acceptance.md#oauth-v3-ru). Before retrying a batch with writes, reconcile the state on the portal.
 
-## Запуск
+## Running
 
-Из корня репозитория, без дополнительных Cargo features. Локальные тесты используют только синтетические ответы wiremock и не читают переменные вебхука.
+Run from the repository root, without additional Cargo features. The local tests use only synthetic wiremock responses and do not read the webhook variables.
 
 ```sh
 cargo test --offline --locked --example batch_v3_probe
 ```
 
-Для ручного запуска на выделенном тестовом портале нужен скоуп `crm` и просмотр компаний и контактов. Заранее задайте в окружении `B24_TEST_WEBHOOK_URL` с HTTPS-вебхуком **v1** вида `/rest/{user}/{key}/` и `B24_TEST_HOST` с точным именем хоста в нижнем регистре без порта и завершающей точки. Не передавайте секрет в аргументах. Как в [acceptance](../examples/acceptance.rs), исключены `bitrix24.team` и его поддомены, нестандартный порт, данные пользователя в адресе, query, фрагмент и другие пути.
+A manual run on a dedicated test portal needs the `crm` scope and permission to view companies and contacts. First set two environment variables: `B24_TEST_WEBHOOK_URL` with an HTTPS **v1** webhook of the form `/rest/{user}/{key}/`, and `B24_TEST_HOST` with the exact host name in lower case, without a port or a trailing dot. Do not pass the secret in arguments. As in [acceptance](../examples/acceptance.rs), `bitrix24.team` and its subdomains, a non-standard port, user info in the address, a query, a fragment and other paths are excluded.
 
 ```sh
 cargo run --offline --locked --example batch_v3_probe -- run
 ```
 
-Именно аргумент `run` включает сеть. Флаг Cargo `--offline` ограничивает только Cargo. Пример отправит до восьми последовательных POST без прокси, редиректов и повторов. Пакеты Array идут через `Client::call_batch_v3`, контрольные чтения и пакеты Named — через отдельный reqwest. Ограничение тела 4 МиБ и проверка повторяющихся вложенных ключей действуют только на этот второй путь. На подключение отведено 5 с, на весь запрос с ответом 15 с, на тело ответа 4 МиБ. Вывод содержит только метки, HTTP-статусы и разрешённые коды REST. Остальные коды заменяются на `other`.
+It is the `run` argument that enables the network. The Cargo flag `--offline` restricts only Cargo. The example sends up to eight sequential POST requests without a proxy, redirects or retries. Array batches go through `Client::call_batch_v3`, control reads and Named batches go through a separate reqwest client. The 4 MiB body limit and the check for duplicate nested keys apply only to this second path. The limits are 5 s to connect, 15 s for the whole request with the response and 4 MiB for the response body. The output contains only labels, HTTP statuses and allowed REST codes. Other codes are replaced with `other`.
 
-## Что сравниваем
+## What is compared
 
-[Спецификация REST 3.0](https://apidocs.bitrix24.ru/api-reference/rest-v3.html) задаёт POST JSON на `/rest/api/{user}/{key}/batch` без `.json`. В варианте **Array** корень тела — массив команд с полями `method` и `query`. В ответе ожидается массив `result` в том же порядке, каждый элемент содержит результат своего метода. Вариант **Named** повторяет структуру [TestV3BatchThroughCall из Go cc2c420](https://github.com/bitrix24/b24gosdk/blob/cc2c420407d04f74fe52b681c6d5db9346d3dd32/v3_test.go#L241). Команды лежат под ключами объекта прямо в корне, ответ в Go задан заглушкой. Обёртки `cmd` нет в обоих вариантах. У членов JSON-объекта нет гарантии порядка, поэтому даже удачный опыт с Named не даёт переносимого контракта.
+The [REST 3.0 specification](https://apidocs.bitrix24.com/api-reference/rest-v3.html) defines a JSON POST to `/rest/api/{user}/{key}/batch` without `.json`. In the **Array** variant, the body root is an array of commands with the fields `method` and `query`. The response is expected to have a `result` array in the same order, where each element contains the result of its method. The **Named** variant repeats the structure of [TestV3BatchThroughCall from Go cc2c420](https://github.com/bitrix24/b24gosdk/blob/cc2c420407d04f74fe52b681c6d5db9346d3dd32/v3_test.go#L241). The commands are under object keys directly in the root, and the response in Go is a stub. Neither variant has a `cmd` wrapper. Members of a JSON object have no guaranteed order, so even a successful experiment with Named does not give a portable contract.
 
-Сначала два одиночных чтения [активных шаблонов реквизитов](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-preset-list-rest-v3.html) задают контрольные ответы.
+First, two single reads of [active requisite presets](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-preset-list-rest-v3.html) set the control responses.
 
-| Ключ | Метод | `query` |
+| Key | Method | `query` |
 | --- | --- | --- |
 | `company` | `crm.company.requisite.preset.list` | `{"order":{"id":"asc"}}` |
 | `contact` | `crm.contact.requisite.preset.list` | `{"order":{"id":"desc"}}` |
-| `invalid` только в середине пакета | `crm.company.requisite.preset.list` | `{"order":{"name":"asc"}}` |
+| `invalid` only in the middle of the batch | `crm.company.requisite.preset.list` | `{"order":{"name":"asc"}}` |
 
-На каждом контроле проверяется направление сортировки. Для сравнения в памяти остаётся последовательность пар `(id, isDefault)` из `result.items`. Владелец влияет только на признак основного шаблона, поэтому сортировки противоположны. При сбое контроля или несовпадении наборов ID (`inconsistent-ids`) пример останавливается. Совпавшие контроли, включая два пустых списка, дают `ambiguous`. Порядок в этом случае не доказан.
+Each control checks the sort direction. The sequence of `(id, isDefault)` pairs from `result.items` stays in memory for comparison. The owner affects only the default preset flag, so the sort orders are opposite. If a control fails or the ID sets do not match (`inconsistent-ids`), the example stops. Matching controls, including two empty lists, give `ambiguous`. The order is not proven in this case.
 
-Для каждого формата выполняются три разных пакета. В Named меняется порядок ключей **в отправленных байтах** при тех же именах команд.
+Three different batches run for each format. In Named, the key order changes **in the sent bytes** while the command names stay the same.
 
-| Сценарий | Последовательность | Как читать результат |
+| Scenario | Sequence | How to read the result |
 | --- | --- | --- |
-| Forward | company, contact | `ordered` означает точное совпадение обеих позиций с контролями |
-| Reverse | contact, company | Требуется снова `ordered`. Метка `swapped` означает обратный порядок |
-| Middle | company, invalid, contact | Сортировка по `name` запрещена. Ожидаемый код — `BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION` |
+| Forward | company, contact | `ordered` means that both positions match the controls exactly |
+| Reverse | contact, company | `ordered` is required again. The label `swapped` means the reverse order |
+| Middle | company, invalid, contact | Sorting by `name` is forbidden. The expected code is `BITRIX_REST_V3_EXCEPTION_VALIDATION_REQUESTVALIDATIONEXCEPTION` |
 
-Спецификация не определяет поведение пакета при ошибке в середине. Верхнеуровневый `rest=…` показывает ошибку всего ответа. По ней нельзя судить, какие команды выполнились. При HTTP 200 и массиве результатов `continued` означает, что между двумя совпавшими ответами пришёл ожидаемый `error`. Метки `missing-tail` и `missing-error` означают соответственно отсутствие последнего ответа и пропуск позиции ошибки. В `slots` видны только категории. `Different` может означать изменение шаблонов между запросами, `Invalid` — незнакомую структуру. `BareCode` отмечает поле `code` без обёртки `error`. Такой ответ и объект вместо массива (`object-result`) требуют отдельного разбора и не засчитываются.
+The specification does not define the batch behavior on an error in the middle. A top-level `rest=…` shows an error of the whole response. It does not tell which commands ran. With HTTP 200 and an array of results, `continued` means that the expected `error` arrived between two matching responses. The labels `missing-tail` and `missing-error` mean, respectively, that the last response is absent and that the error position is skipped. `slots` shows only categories. `Different` can mean that the presets changed between requests, `Invalid` means an unfamiliar structure. `BareCode` marks a `code` field without an `error` wrapper. Such a response and an object instead of an array (`object-result`) require separate analysis and do not count.
 
-Код выхода 0 означает, что в **обоих** форматах Forward и Reverse дали `ordered`, а Middle дал `continued` или ожидаемую ошибку валидации всего пакета при HTTP 400 или 200. Остальные исходы дают 1. Оценивайте строки каждого формата отдельно. Ошибки доступа, лимитов, транспорта и неразличимые контроли не доказывают несовместимость. Для Array строка `rest=…` означает, что SDK вернул `Error::BatchV3`, а `sdk=protocol` — что SDK отверг ответ, например массив другой длины или объект вместо массива. Named в SDK не поддерживается: для него нужна документированная гарантия порядка.
+Exit code 0 means that in **both** formats Forward and Reverse gave `ordered`, and Middle gave `continued` or the expected validation error of the whole batch with HTTP 400 or 200. Other outcomes give 1. Evaluate the lines of each format separately. Access, limit and transport errors and indistinguishable controls do not prove incompatibility. For Array, the line `rest=…` means that the SDK returned `Error::BatchV3`, and `sdk=protocol` means that the SDK rejected the response, for example an array of a different length or an object instead of an array. Named is not supported in the SDK: it needs a documented order guarantee.

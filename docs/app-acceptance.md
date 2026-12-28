@@ -1,10 +1,10 @@
-# Подготовка живой приёмки OAuth и событий
+# Prepare live OAuth and event acceptance
 
-[Пример app_acceptance](../examples/app_acceptance.rs) предназначен для одного одноразового тестового приложения и одного портала. Работа с реальным приложением начинается только после согласования контура и действий с подписками. Команда `check` не открывает порт, не читает хранилище и не обращается в сеть.
+[The app_acceptance example](../examples/app_acceptance.rs) is intended for one disposable test application and one portal. Start working with a real application only after the environment and the subscription actions have been agreed. The `check` command does not open a port, read the store or access the network.
 
-См. [результаты проверки приложения](acceptance.md#oauth-ru) и [OAuth в REST v3](acceptance.md#oauth-v3-ru).
+See the [application check results](acceptance.md#oauth-ru) and [OAuth in REST v3](acceptance.md#oauth-v3-ru).
 
-## Что уже проверяется локально
+## What is already checked locally
 
 ```sh
 cargo test --locked --features app,typed --example app_acceptance
@@ -13,68 +13,68 @@ cargo build --locked --features app,typed --example app_acceptance
 target/debug/examples/app_acceptance check
 ```
 
-Локальные тесты используют синтетические данные и loopback. Они проверяют одноразовый `state`, конфигурацию, сохранение и чтение нового поколения, сопоставление события с меткой и отзыв доступа после удаления. Тесты библиотеки отдельно проверяют оба региональных сервиса через имитаторы. Эти проверки не подтверждают доступность публичного обработчика.
+Local tests use synthetic data and loopback. They check the one-time `state`, configuration, saving and reading a new generation, matching an event to its marker, and revoking access after uninstall. The library tests separately check both regional services through mocks. These checks do not confirm that a public handler is reachable.
 
-## Подготовка каждого контура
+## Prepare each environment
 
-1. Согласуйте отдельные тестовые приложения и порталы для RU и Global. Для обновления потребуется возможность установить вторую версию того же приложения. Если в локальном приложении это недоступно, проверка `ONAPPUPDATE` остаётся открытой до прогона на тестовой версии тиражного приложения.
-2. Запускайте обработчик из отдельного рабочего каталога с приватным подкаталогом `target` вне публикуемой директории сайта. Нужен один процесс на один контур. Порт `127.0.0.1:18765` фиксирован. Не давайте другим пользователям доступ к этому окружению.
-3. Подготовьте доверенный HTTPS-домен обработчика с валидным сертификатом. Прокси передаёт исходный Host, query, Content-Type и тело запроса на loopback. Ограничьте размер тела 1 МиБ. Внешние маршруты указаны ниже. Не публикуйте `/begin` и не журналируйте query, заголовки авторизации или тела. Не используйте публичный сборщик вебхуков.
-4. Настройте серверное приложение с интерфейсом. Путь приложения и возврата OAuth — `/app`, путь первоначальной установки — `/events`. Для [события установки](https://apidocs.bitrix24.ru/settings/app-installation/local-apps/installation-callback.html) отключите самостоятельное завершение установки. Потребуются доступ к `profile`, методам событий и право управления подписками тестового приложения. Для проверки всех регистраций используйте администратора тестового приложения.
-5. Задайте значения в защищённом окружении локального процесса. Не помещайте их в команды с литералами секретов, репозиторий, чат или Actions.
+1. Agree on separate test applications and portals for RU and Global. The update check requires the ability to install a second version of the same application. If a local application does not allow this, the `ONAPPUPDATE` check stays open until it is run on a test version of a Market application.
+2. Run the handler from a separate working directory with a private `target` subdirectory outside the published site directory. Use one process per environment. The port `127.0.0.1:18765` is fixed. Do not give other users access to this environment.
+3. Prepare a trusted HTTPS domain for the handler with a valid certificate. The proxy passes the original Host, query, Content-Type and request body to loopback. Limit the body size to 1 MiB. The external routes are listed below. Do not publish `/begin` and do not log the query, authorization headers or bodies. Do not use a public webhook collector.
+4. Configure a server application with a user interface. The application and OAuth return path is `/app`, the initial installation path is `/events`. For the [installation event](https://apidocs.bitrix24.com/settings/app-installation/local-apps/installation-callback.html), turn off installation completion by the application itself. You need access to `profile` and the event methods, and the right to manage the test application's subscriptions. To check all registrations, use an administrator of the test application.
+5. Set the values in the protected environment of the local process. Do not put them in commands with literal secrets, the repository, a chat or Actions.
 
-| Переменная | Значение |
+| Variable | Value |
 | --- | --- |
-| `B24_TEST_HOST` | Точный домен тестового портала в нижнем регистре без схемы, порта и пути |
-| `B24_TEST_REGION` | `ru` или `global` по настройкам тестового приложения |
-| `B24_TEST_CLIENT_ID`, `B24_TEST_CLIENT_SECRET` | Данные выделенного OAuth-клиента |
-| `B24_TEST_CALLBACK_ORIGIN` | HTTPS-адрес обработчика без пути и query |
-| `B24_TEST_VAULT_KEY` | Отдельный случайный ключ из 32 байт в стандартной base64, неизменный до завершения прогона |
+| `B24_TEST_HOST` | Exact domain of the test portal in lowercase, without scheme, port or path |
+| `B24_TEST_REGION` | `ru` or `global`, according to the test application settings |
+| `B24_TEST_CLIENT_ID`, `B24_TEST_CLIENT_SECRET` | Credentials of the dedicated OAuth client |
+| `B24_TEST_CALLBACK_ORIGIN` | HTTPS address of the handler without path or query |
+| `B24_TEST_VAULT_KEY` | Separate random 32-byte key in standard base64, unchanged until the run is finished |
 
-Для генерации ключа в текущей сессии macOS/Linux можно выполнить `export B24_TEST_VAULT_KEY="$(openssl rand -base64 32)"` один раз. Сохраните ключ отдельно от файла на время перезапуска. Состояние хранится в `target/b24-app-acceptance.sealed` под AES-256-GCM и связано с доменом, регионом, приложением и адресом обработчика. Используйте отдельный каталог и ключ для каждого контура. Не запускайте `cargo clean` в ходе проверки.
+To generate the key in the current macOS/Linux session, you can run `export B24_TEST_VAULT_KEY="$(openssl rand -base64 32)"` once. Keep the key separate from the file while you restart. The state is stored in `target/b24-app-acceptance.sealed` under AES-256-GCM and is bound to the domain, region, application and handler address. Use a separate directory and key for each environment. Do not run `cargo clean` during the check.
 
-| Путь | Назначение |
+| Path | Purpose |
 | --- | --- |
-| `POST /events` | Первоначальная установка, `ONAPPTEST`, обновление и удаление |
-| `POST /app` | Проверка страницы приложения через `app.info` |
-| `GET /app` | Возврат кода OAuth и проверка одноразового `state` |
-| `GET /begin` | Только локальный браузер оператора, запуск авторизации после установки |
+| `POST /events` | Initial installation, `ONAPPTEST`, update and uninstall |
+| `POST /app` | Application page verification through `app.info` |
+| `GET /app` | OAuth code return and one-time `state` check |
+| `GET /begin` | Operator's local browser only, starts authorization after installation |
 
-## L3. Обмен и продление
+## L3. Exchange and refresh
 
-- После успешного `check` запустите `target/debug/examples/app_acceptance serve` в интерактивном терминале. Установите тестовое приложение. Нужен результат `PASS L4 Install`. При `PENDING` завершите установку и откройте страницу приложения для повторной проверки `app.info`. До подтверждения `installed=true` обмен заблокирован. Если реквизиты становятся доступны лишь после первого сохранения, предусмотрите ожидание `ONAPPINSTALL` в памяти своего входящего обработчика с ограничением объёма и времени. Передайте исходное тело и Content-Type в запущенный пример и дождитесь успешной проверки. Ответ прокси о приёме запроса сам по себе установку не подтверждает.
-- Откройте в локальном браузере [начало авторизации](http://127.0.0.1:18765/begin). Войдите на выбранном портале. Ожидается `PASS L3 exchange and profile`. Код принимается один раз в течение пяти минут для той же установки. [Полный протокол OAuth](https://apidocs.bitrix24.ru/settings/oauth/).
-- В терминале введите `status`, затем `refresh`. Новая пара должна сохраниться до повторного чтения профиля. Проверьте, что номер поколения вырос на единицу. Введите `quit` и запустите `target/debug/examples/app_acceptance resume` из того же каталога с теми же настройками. Ожидается `PASS L3 restarted` с сохранённым поколением. [Продление OAuth](https://apidocs.bitrix24.ru/settings/oauth/auto-renewal.html).
-- Если обмен или сохранение не подтверждены, остановитесь. Не повторяйте обмен с прежним refresh-токеном. При потере ответа на автоматическое или принудительное продление обработчик помечает состояние незавершённым. Восстановление требует согласованного повторного подключения.
+- After a successful `check`, run `target/debug/examples/app_acceptance serve` in an interactive terminal. Install the test application. The required result is `PASS L4 Install`. On `PENDING`, complete the installation and open the application page to check `app.info` again. The exchange is blocked until `installed=true` is confirmed. If the credentials become available only after the first save, make your incoming handler hold `ONAPPINSTALL` in memory with a size and time limit. Pass the original body and Content-Type to the running example and wait for successful verification. A proxy response that the request was accepted does not by itself confirm the installation.
+- Open the [authorization start page](http://127.0.0.1:18765/begin) in a local browser. Sign in on the selected portal. Expect `PASS L3 exchange and profile`. The code is accepted once within five minutes for the same installation. [Full OAuth protocol](https://apidocs.bitrix24.com/settings/oauth/).
+- In the terminal, enter `status`, then `refresh`. The new pair must be saved before the profile is read again. Check that the generation number increased by one. Enter `quit` and run `target/debug/examples/app_acceptance resume` from the same directory with the same settings. Expect `PASS L3 restarted` with the saved generation. [OAuth token refresh](https://apidocs.bitrix24.com/settings/oauth/auto-renewal.html).
+- If the exchange or the save is not confirmed, stop. Do not repeat the exchange with the previous refresh token. If the response to an automatic or forced refresh is lost, the handler marks the state as incomplete. Recovery requires an agreed reconnection.
 
-## Методы приложения
+## Application methods
 
-Пока приложение установлено, введите `app-methods`. Команда вызывает `app.info`, записывает и читает синтетическую настройку в `app.option` и `user.option`, привязывает встройку `CRM_DEAL_DETAIL_TAB` к адресу `/app`, проверяет её через `placement.get` и снимает. Затем она отправляет пакет REST v3 из двух чтений с OAuth-токеном. Нужны права `crm` и `placement`. Ожидаются четыре строки `PASS`.
+While the application is installed, enter `app-methods`. The command calls `app.info`, writes and reads a synthetic option in `app.option` and `user.option`, binds the `CRM_DEAL_DETAIL_TAB` placement to the `/app` address, checks it through `placement.get` and unbinds it. It then sends a REST v3 batch of two reads with the OAuth token. The `crm` and `placement` permissions are required. Expect four `PASS` lines.
 
-## P0. Чтение REST 3.0 через OAuth
+## P0. Reading REST 3.0 through OAuth
 
-Этот шаг выполняется отдельно на RU и Global после успешного `probe`, пока приложение установлено. Нужны разрешение на чтение CRM и тестовое приложение с правом `crm`. При обычном запуске пример не запрашивает сделки.
+Run this step separately in RU and Global after a successful `probe`, while the application is installed. You need permission to read CRM and a test application with the `crm` permission. In a normal run the example does not request deals.
 
-Введите `probe-v3`. Команда вызывает `crm.deal.list` с выборкой только `id` и лимитом в одну строку. Пустая страница допустима. Общий срок выполнения составляет 15 секунд. Подтверждением служит `PASS OAuth v3 crm.deal.list`. Запишите регион, версию SDK и результат без идентификаторов, адресов и содержимого ответа. Повторите `probe` для v1. До проверки обоих контуров живая приёмка P0 открыта.
+Enter `probe-v3`. The command calls `crm.deal.list`, selecting only `id` with a limit of one row. An empty page is acceptable. The total time limit is 15 seconds. `PASS OAuth v3 crm.deal.list` is the confirmation. Record the region, SDK version and result without identifiers, addresses or response content. Repeat `probe` for v1. Live P0 acceptance stays open until both environments are checked.
 
-## L4. События и жизненный цикл
+## L4. Events and lifecycle
 
-1. Откройте приложение в портале. Ожидается `PASS L4 page` на том же домене и в том же регионе.
-2. Только на выделенном приложении введите `bind`. Команда читает `event.get` и регистрирует недостающие `ONAPPTEST`, `ONAPPUPDATE` и `ONAPPUNINSTALL` на свой адрес с явным `auth_type`. Существующие регистрации не помечаются своими. Если ответ потерян, проверьте состояние через `event.get` перед продолжением.
-3. Введите `test`. Подтверждение очереди не завершает проверку. Дождитесь `PASS L4 verified ONAPPTEST delivery` с проверкой токена установки и совпадением `data.QUERY.marker`. Команда `status` должна показать `pending=false`. При потере ответа сверьте доставку до следующего теста. [Тестовое событие](https://apidocs.bitrix24.ru/api-reference/events/test-handler.html).
-4. Установите согласованную новую версию. Зафиксируйте `PASS L4 Update` и факт смены токена без его значения. Если токен остался прежним, проверка ротации остаётся открытой. Перепроверьте регистрацию и доставку через `bind`, `test` и повторно откройте приложение. [Обновление](https://apidocs.bitrix24.ru/settings/app-update.html).
-5. Введите `unbind-test` для снятия собственной тестовой подписки. Выполните `check-uninstall`. Команда сверяет [event.get](https://apidocs.bitrix24.ru/api-reference/events/event-get.html) с состоянием отдельного тестового приложения. Должна остаться ровно одна собственная онлайн-подписка на каждое из двух событий обновления и удаления с ожидаемыми URL и пользователем. Подписки на тест быть не должно. При несовпадении остановитесь до удаления и проверьте регистрации. Сохраните время успешной сверки.
-6. Удалите только согласованное тестовое приложение и дождитесь `PASS L4 uninstall`. Проверьте `status` и ожидаемый локальный отказ `probe`. Завершите процесс через `quit`. [Удаление](https://apidocs.bitrix24.ru/settings/app-uninstallation.html).
-7. При досрочной остановке используйте `unbind` для снятия собственных подписок на тест и обновление. Обе команды снятия подписок заблокированы при `pending=true` и сохраняют подписку на удаление. Если подтверждение так и не пришло, отметьте тест как незавершённый и проведите согласованное удаление приложения с проверкой оставшихся регистраций. Сверьте оставшиеся регистрации, закройте тестовый доступ, уберите временную публикацию обработчика. После сверки удаления уничтожьте только ключ и файлы данного прогона по правилам тестового контура.
+1. Open the application in the portal. Expect `PASS L4 page` on the same domain and in the same region.
+2. Enter `bind` only on a dedicated application. The command reads `event.get` and registers the missing `ONAPPTEST`, `ONAPPUPDATE` and `ONAPPUNINSTALL` to its own address with an explicit `auth_type`. Existing registrations are not marked as its own. If the response is lost, check the state through `event.get` before continuing.
+3. Enter `test`. Queue confirmation does not complete the check. Wait for `PASS L4 verified ONAPPTEST delivery`, which verifies the installation token and a matching `data.QUERY.marker`. The `status` command must show `pending=false`. If the response is lost, reconcile delivery before the next test. [Test event](https://apidocs.bitrix24.com/api-reference/events/test-handler.html).
+4. Install the agreed new version. Record `PASS L4 Update` and the fact that the token changed, without its value. If the token stayed the same, the rotation check stays open. Recheck registration and delivery with `bind` and `test`, and open the application again. [Update](https://apidocs.bitrix24.com/settings/app-update.html).
+5. Enter `unbind-test` to remove the test subscription that the example registered. Run `check-uninstall`. The command compares [event.get](https://apidocs.bitrix24.com/api-reference/events/event-get.html) with the state of the separate test application. Exactly one online subscription registered by the example must remain for each of the two events, update and uninstall, with the expected URL and user. There must be no test subscription. If they do not match, stop before uninstalling and check the registrations. Save the time of the successful comparison.
+6. Uninstall only the agreed test application and wait for `PASS L4 uninstall`. Check `status` and the expected local refusal of `probe`. End the process with `quit`. [Uninstall](https://apidocs.bitrix24.com/settings/app-uninstallation.html).
+7. If you stop early, use `unbind` to remove the test and update subscriptions that the example registered. Both commands that remove subscriptions are blocked while `pending=true` and keep the uninstall subscription. If the confirmation never arrived, mark the test as incomplete and carry out an agreed uninstall of the application with a check of the remaining registrations. Reconcile the remaining registrations, close test access and remove the temporary publication of the handler. After reconciling the uninstall, destroy only the key and files of this run, following the rules of the test environment.
 
-### Если уведомление об удалении не пришло
+### If the uninstall notification did not arrive
 
-Сверьте факт удаления в списке приложений, доступность HTTPS-обработчика и время получения POST на входе до разбора. Храните только время, маршрут без параметров, HTTP-статус и результат проверки. Не продлевайте прежнюю пару. После завершения наблюдения остановите процесс и уничтожьте хранилище и ключ этого теста. Ошибка чтения профиля, закрытие хранилища и подтверждённая доставка события — три разных результата. Если последняя не подтверждена, оставьте этап открытым.
+Check that the application is gone from the application list, that the HTTPS handler is reachable, and when the POST was received at the entry point before parsing. Keep only the time, the route without parameters, the HTTP status and the check result. Do not refresh the previous pair. When the observation is over, stop the process and destroy the store and key of this test. A profile read error, closing the store and confirmed event delivery are three different results. If the last one is not confirmed, leave the stage open.
 
-Для каждого `POST /events` обработчик до проверки запроса пишет в stderr время Unix в миллисекундах и порядковый номер внутри процесса. После обработки он пишет номер и HTTP-статус. Сопоставьте их с временем удаления и журналом HTTPS-прокси без параметров, заголовков и тел запросов. Если есть вход и 403, проверьте причину отказа. Если входа нет, запросите у владельца сервера время отправки и факт постановки в очередь. При удалении локального приложения отдельно проверьте порядок удаления OAuth-клиента и отправки события. Запись в очереди ещё не подтверждает доставку.
+For each `POST /events`, before verifying the request, the handler writes the Unix time in milliseconds and a sequence number within the process to stderr. After processing, it writes the number and the HTTP status. Match them with the uninstall time and the HTTPS proxy log without parameters, headers or request bodies. If there is an entry and a 403, check the reason for the refusal. If there is no entry, ask the server owner for the send time and whether the event was queued. When a local application is deleted, separately check the order in which the OAuth client is deleted and the event is sent. A queue entry does not yet confirm delivery.
 
-Для [ONAPPUNINSTALL](https://apidocs.bitrix24.ru/api-reference/common/events/on-app-uninstall.html) достаточно проверенного токена установки и соответствия порталу. Пример не требует новой пары OAuth. При ошибке профиля `probe` показывает доступный HTTP-статус и распознаёт несколько известных кодов. Отказ профиля сам по себе не подтверждает получение события. Если нет подтверждения обработчика, оставьте этот пункт открытым, отдельно зафиксируйте завершение наблюдения и ручную очистку.
+For [ONAPPUNINSTALL](https://apidocs.bitrix24.com/api-reference/common/events/on-app-uninstall.html), a verified installation token and a matching portal are enough. The example does not require a new OAuth pair. On a profile error, `probe` shows the available HTTP status and recognizes several known codes. A profile refusal does not by itself confirm that the event was received. If the handler gave no confirmation, leave this item open and separately record the end of the observation and the manual cleanup.
 
-## Протокол
+## Record
 
-Для каждого региона отдельно запишите SHA, время, числовые поколения до и после перезапуска, исход проверки страницы, регистрации, подтверждение очереди и факт доставки, результат обновления, состояние после удаления и очистку. При отсутствии любого доказательства оставьте соответствующий шаг открытым. URL с параметрами, токены, маркеры и персональные данные в отчёт не включайте.
+For each region, separately record the SHA, the time, the numeric generations before and after the restart, the outcome of the page check, the registrations, the queue confirmation and the fact of delivery, the update result, the state after uninstall, and the cleanup. If any evidence is missing, leave the corresponding step open. Do not include URLs with parameters, tokens, markers or personal data in the report.

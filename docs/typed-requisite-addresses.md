@@ -1,20 +1,20 @@
-# Адреса реквизита в REST 3.0
+# Requisite addresses in REST 3.0
 
-Включите Cargo feature `typed` и используйте клиент REST v3 со скоупом `crm`. В `client.crm().requisites(owner)` выберите `Owner::Company` для компании или `Owner::Contact` для контакта. Владелец должен соответствовать реквизиту. Для чтения нужны права просмотра владельца, для записи — права изменения. На адресе REST v1 все пять вызовов возвращают `Error::V1Unsupported` до HTTP.
+Enable the Cargo feature `typed` and use a REST v3 client with the `crm` scope. In `client.crm().requisites(owner)`, select `Owner::Company` for a company or `Owner::Contact` for a contact. The owner must match the requisite. Reading requires permission to view the owner, writing requires permission to update it. On a REST v1 endpoint, all five calls return `Error::V1Unsupported` before any HTTP request.
 
-[Ключ адреса](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html#address-fields) состоит из двух положительных ID. `requisiteId` указывает на реквизит, `typeId` задаёт тип адреса. Например, `1` означает фактический адрес, `6` — юридический. У реквизита может быть один адрес каждого типа.
+The [address key](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html#address-fields) consists of two positive IDs. `requisiteId` points to the requisite, `typeId` identifies the address type. For example, `1` means the actual address, `6` means the legal address. A requisite can have one address of each type.
 
-| Метод SDK и официальный контракт | Параметры запроса | Результат |
+| SDK method and official contract | Request parameters | Result |
 | --- | --- | --- |
-| [address_get](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-get-rest-v3.html) | `requisiteId`, `typeId` и необязательный `select` | `Address` из `result.item` |
-| [address_list](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-list-rest-v3.html) | Обязательный `filter`, необязательные `select`, `order`, `pagination` | `Vec<Address>` из `result.items`, включая пустой массив |
-| [address_add](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-add-rest-v3.html) | Оба ID и данные адреса внутри `fields` | `AddressId` из `result.id`, обе части должны совпасть с запросом |
-| [address_update](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-update-rest-v3.html) | Оба ID на верхнем уровне, изменения внутри `fields` | `bool` из `result.result` |
-| [address_delete](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-delete-rest-v3.html) | `requisiteId` и `typeId` на верхнем уровне | `bool` из `result.result` |
+| [address_get](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-get-rest-v3.html) | `requisiteId`, `typeId` and an optional `select` | `Address` from `result.item` |
+| [address_list](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-list-rest-v3.html) | Required `filter`, optional `select`, `order`, `pagination` | `Vec<Address>` from `result.items`, including an empty array |
+| [address_add](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-add-rest-v3.html) | Both IDs and the address data inside `fields` | `AddressId` from `result.id`, both parts must match the request |
+| [address_update](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-update-rest-v3.html) | Both IDs at the top level, changes inside `fields` | `bool` from `result.result` |
+| [address_delete](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-address-delete-rest-v3.html) | `requisiteId` and `typeId` at the top level | `bool` from `result.result` |
 
-## Прочитать адрес
+## Read an address
 
-По умолчанию `address_get` и `address_list` запрашивают все поля. При явном выборе полей можно опустить часть ключа или весь ключ. SDK проверяет выбранные ID и сверяет все полученные ID с запросом. Число и десятичная строка читаются как `Id`. Отсутствующее поле и `null` дают `None`, пустая строка сохраняется. Исходный JSON в `raw` включает дополнительные поля. Не выводите его в журнал.
+By default, `address_get` and `address_list` request all fields. With an explicit field selection, you can omit part of the key or the whole key. The SDK checks the selected IDs and compares all received IDs with the request. A number and a decimal string are read as `Id`. An absent field and `null` give `None`, an empty string is preserved. The original JSON in `raw` includes additional fields. Do not log it.
 
 ```rust
 use bitrix24::Id;
@@ -33,9 +33,9 @@ assert_eq!(row.address2.as_deref(), Some(""));
 # Ok::<(), serde_json::Error>(())
 ```
 
-## Получить страницу адресов контакта
+## Get a page of contact addresses
 
-`address_list` добавляет условие `["requisiteId","=",42]` для реквизита 42. Укажите в `ListParams.filter` только дополнительные условия. Повторный фильтр по `requisiteId` запрещён и внутри групп. Сервис передаёт направления `asc` и `desc` в порядке приоритета. Размер страницы по умолчанию равен 50, допустимый `limit` — от 1 до 1000. Используйте смещение `offset`. Параметр `page` для адресов не поддерживается.
+`address_list` adds the condition `["requisiteId","=",42]` for requisite 42. Specify only additional conditions in `ListParams.filter`. A repeated filter by `requisiteId` is forbidden, including inside groups. The service sends the directions `asc` and `desc` in order of priority. The default page size is 50, the allowed `limit` is from 1 to 1000. Use the `offset`. The `page` parameter is not supported for addresses.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -53,9 +53,9 @@ async fn addresses(client: &Client, requisite: Id) -> Result<Vec<Address>> {
 }
 ```
 
-## Создать и изменить адрес компании
+## Create and update a company address
 
-При создании заполните хотя бы одно поле адреса. При обновлении передайте хотя бы одно изменение. `extra` позволяет передавать дополнительные поля и явный `null`. При совпадении ключей типизированное значение имеет приоритет. Идентификаторы передавайте только через `AddressId`. Портал сверяет `countryCode` с названием страны в `country`.
+On creation, fill in at least one address field. On update, pass at least one change. `extra` lets you pass additional fields and an explicit `null`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. Pass the IDs only through `AddressId`. The portal checks `countryCode` against the country name in `country`.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -64,14 +64,14 @@ use bitrix24::typed::crm::requisites::{Owner, addresses::{AddressFields, Address
 async fn create(client: &Client, requisite: Id) -> Result<bool> {
     let api = client.crm().requisites(Owner::Company);
     let key = AddressId::new(requisite, Id(6));
-    let fields = AddressFields { city: Some("Пример".into()), ..Default::default() };
+    let fields = AddressFields { city: Some("Example".into()), ..Default::default() };
     let id = api.address_add(key, &fields).await?;
     let _address = api.address_get(&AddressGetParams::new(id)).await?;
-    let changes = AddressFields { address2: Some("Офис 5".into()), ..Default::default() };
+    let changes = AddressFields { address2: Some("Office 5".into()), ..Default::default() };
     api.address_update(id, &changes).await
 }
 ```
 
-Вызов `api.address_delete(id)` удаляет только адрес указанного типа. Реквизит и остальные адреса сохраняются. `address_update` и `address_delete` возвращают флаг сервера, включая `false`. Неверная форма результата или несовпадение ключей вызывает `Error::Protocol`.
+The call `api.address_delete(id)` deletes only the address of the specified type. The requisite and the other addresses are kept. `address_update` and `address_delete` return the server flag, including `false`. An invalid result shape or a key mismatch causes `Error::Protocol`.
 
-После HTTP 502 без кода API клиент повторяет только чтения в пределах бюджета попыток. Перед ручным повтором записи с неизвестным исходом проверьте адрес через `address_get` или `address_list`.
+After HTTP 502 without an API code, the client retries only reads, within the attempt budget. Before manually retrying a write with an unknown outcome, check the address with `address_get` or `address_list`.

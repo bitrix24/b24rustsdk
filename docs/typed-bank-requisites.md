@@ -1,20 +1,20 @@
-# Банковские реквизиты компании или контакта в REST 3.0
+# Bank details of a company or contact in REST 3.0
 
-Включите Cargo feature `typed`. Нужны скоуп `crm` и права на просмотр или изменение владельца. Выберите `Owner::Company` для компании или `Owner::Contact` для контакта. На адресе v1 все пять методов вернут `Error::V1Unsupported` до HTTP.
+Enable the Cargo feature `typed`. The `crm` scope and permissions to view or update the owner are required. Select `Owner::Company` for a company or `Owner::Contact` for a contact. On a v1 endpoint, all five methods return `Error::V1Unsupported` before any HTTP request.
 
-**У банковской записи и её родительского реквизита разные ID.** В примерах банковская запись `9` относится к реквизиту `37`. Вызовы идут через `client.crm().requisites(owner)` по пути `/rest/api/…/crm.<тип>.requisite.bankrequisite.*`.
+**A bank record and its parent requisite have different IDs.** In the examples, bank record `9` belongs to requisite `37`. Calls go through `client.crm().requisites(owner)` to the path `/rest/api/…/crm.<type>.requisite.bankrequisite.*`.
 
-| Метод SDK | Параметры JSON | Результат |
+| SDK method | JSON parameters | Result |
 | --- | --- | --- |
-| [`bank_get(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-get-rest-v3.html) | `{"id":9,"select":["name","bik"]}` | `BankRequisite` из `result.item` |
-| [`bank_list(requisite_id, &params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-list-rest-v3.html) | `{"filter":["requisiteId","=",37]}`, необязательно `select`, `order`, `pagination` | Одна страница `Vec<BankRequisite>` из `result.items` |
-| [`bank_add(requisite_id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-add-rest-v3.html) | `{"fields":{"requisiteId":37,"name":"Основной счёт"}}` | Созданная запись из `result.item` |
-| [`bank_update(id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-update-rest-v3.html) | `{"id":9,"fields":{"comments":"Для оплаты"}}` | Изменённая запись из `result.item` |
-| [`bank_delete(id)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-delete-rest-v3.html) | `{"id":9}` | `bool` из `result.result`, включая `false`. Родительский реквизит сохраняется |
+| [`bank_get(&params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-get-rest-v3.html) | `{"id":9,"select":["name","bik"]}` | `BankRequisite` from `result.item` |
+| [`bank_list(requisite_id, &params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-list-rest-v3.html) | `{"filter":["requisiteId","=",37]}`, optionally `select`, `order`, `pagination` | One page `Vec<BankRequisite>` from `result.items` |
+| [`bank_add(requisite_id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-add-rest-v3.html) | `{"fields":{"requisiteId":37,"name":"Main account"}}` | The created record from `result.item` |
+| [`bank_update(id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-update-rest-v3.html) | `{"id":9,"fields":{"comments":"For payments"}}` | The updated record from `result.item` |
+| [`bank_delete(id)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-bank-requisite-delete-rest-v3.html) | `{"id":9}` | `bool` from `result.result`, including `false`. The parent requisite is kept |
 
-## Получить счета одного реквизита
+## Get the accounts of one requisite
 
-`bank_list` сам формирует единственное условие фильтра без внешнего массива. Оставьте `ListParams.filter` пустым (`None`). Для страницы укажите положительный `limit` и при необходимости `offset`. Параметр `page`, сортировка по `requisiteId` и выбор `companyId` или `contactId` недоступны.
+`bank_list` builds the only filter condition itself, without an outer array. Leave `ListParams.filter` empty (`None`). For a page, specify a positive `limit` and, if necessary, `offset`. The `page` parameter, sorting by `requisiteId` and selecting `companyId` or `contactId` are not available.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -32,7 +32,7 @@ async fn accounts(client: &Client, requisite_id: Id) -> Result<Vec<BankRequisite
 }
 ```
 
-## Добавить банковскую запись
+## Add a bank record
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -40,16 +40,16 @@ use bitrix24::typed::crm::requisites::{Owner, banks::{BankFields, BankRequisite}
 
 async fn add_account(client: &Client, requisite_id: Id) -> Result<BankRequisite> {
     let api = client.crm().requisites(Owner::Contact);
-    let mut fields = BankFields::new("Основной счёт");
+    let mut fields = BankFields::new("Main account");
     fields.bank_account_currency = Some("RUB".into());
     api.bank_add(requisite_id, &fields).await
 }
 ```
 
-При добавлении обязательно непустое название до 255 символов. Для изменения передайте хотя бы одно поле. В `BankFields.extra` можно задать дополнительные поля и явный `null`. Значения типизированных полей имеют приоритет. Передавать `id` и `requisiteId` в `extra` нельзя. Перенос записи к другому реквизиту недоступен.
+When adding a record, a nonempty name of up to 255 characters is required. To update, pass at least one field. In `BankFields.extra` you can set additional fields and an explicit `null`. The values of typed fields take precedence. You cannot pass `id` or `requisiteId` in `extra`. Moving a record to another requisite is not available.
 
-[Набор банковских полей](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html) зависит от страны шаблона. Пропущенные значения и `null` дают `None`. Если все выбранные поля недоступны, `bank_get` принимает пустую проекцию `item: []`. Если выбран `name`, пустой ответ приведёт к `Error::Protocol`. Исходная запись остаётся в `raw`. Не выводите её в журнал.
+The [set of bank fields](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html) depends on the preset country. Omitted values and `null` give `None`. If all selected fields are unavailable, `bank_get` accepts an empty projection `item: []`. If `name` is selected, an empty response causes `Error::Protocol`. The original record remains in `raw`. Do not log it.
 
-В полной записи обязательны положительные `id` и `requisiteId`. При явном `select` можно опустить любой из них. SDK сверяет полученные идентификаторы с параметрами запроса. Неверная форма или несовпадение дают `Error::Protocol` для всего ответа.
+In a full record, positive `id` and `requisiteId` are required. With an explicit `select`, you can omit either of them. The SDK compares the received IDs with the request parameters. An invalid shape or a mismatch gives `Error::Protocol` for the whole response.
 
-Чтение допускает повторы по политике клиента. После HTTP 502 без кода REST SDK не повторяет запись. Перед ручным повтором добавления проверьте список счетов.
+Reads allow retries under the client policy. After HTTP 502 without a REST code, the SDK does not retry a write. Before manually retrying an add, check the list of accounts.

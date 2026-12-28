@@ -1,21 +1,21 @@
-# Приложение, настройки и встройки в REST v1
+# Application, options and placements in REST v1
 
-Серверному приложению кроме [подписок на события](typed-events.md) нужны сведения о себе и о портале, хранилище настроек и регистрация встроек. Эти методы работают только в REST v1. На клиенте REST v3 каждый вызов возвращает `Error::V3Unsupported` с именем метода до проверки параметров и до HTTP.
+In addition to [event subscriptions](typed-events.md), a server application needs information about itself and the portal, a store for options and placement registration. These methods work only in REST v1. On a REST v3 client, each call returns `Error::V3Unsupported` with the method name before parameter validation and before any HTTP request.
 
-| Сервис | Метод SDK | Метод REST | Авторизация | Результат |
+| Service | SDK method | REST method | Authorization | Result |
 | --- | --- | --- | --- | --- |
-| `client.application()` | `info()` | [app.info](https://apidocs.bitrix24.ru/api-reference/common/system/app-info.html) | вебхук или OAuth | `AppInfo` |
-| | `scopes(full)` | [scope](https://apidocs.bitrix24.ru/api-reference/common/system/scope.html) | вебхук или OAuth | `Vec<String>` |
-| | `method(name)` | [method.get](https://apidocs.bitrix24.ru/api-reference/common/system/method-get.html) | вебхук или OAuth | `MethodInfo` |
-| | `feature(code)` | [feature.get](https://apidocs.bitrix24.ru/api-reference/common/system/feature-get.html) | вебхук или OAuth | `bool` |
-| `client.options()` | `app_get(key)`, `app_set(&options)` | [app.option.get](https://apidocs.bitrix24.ru/api-reference/common/settings/app-option-get.html), [app.option.set](https://apidocs.bitrix24.ru/api-reference/common/settings/app-option-set.html) | только OAuth; запись только администратором | `Options`, `()` |
-| | `user_get(key)`, `user_set(&options)` | [user.option.get](https://apidocs.bitrix24.ru/api-reference/common/settings/user-option-get.html), [user.option.set](https://apidocs.bitrix24.ru/api-reference/common/settings/user-option-set.html) | только OAuth | `Options`, `()` |
-| `client.placements()` | `list(&params)`, `get()` | [placement.list](https://apidocs.bitrix24.ru/api-reference/widgets/placement-list.html), [placement.get](https://apidocs.bitrix24.ru/api-reference/widgets/placement-get.html) | только OAuth | `Vec<String>`, `Vec<Binding>` |
-| | `bind(&params)`, `unbind(&params)` | [placement.bind](https://apidocs.bitrix24.ru/api-reference/widgets/placement-bind.html), [placement.unbind](https://apidocs.bitrix24.ru/api-reference/widgets/placement-unbind.html) | только OAuth | `()`, `u64` |
+| `client.application()` | `info()` | [app.info](https://apidocs.bitrix24.com/api-reference/common/system/app-info.html) | webhook or OAuth | `AppInfo` |
+| | `scopes(full)` | [scope](https://apidocs.bitrix24.com/api-reference/common/system/scope.html) | webhook or OAuth | `Vec<String>` |
+| | `method(name)` | [method.get](https://apidocs.bitrix24.com/api-reference/common/system/method-get.html) | webhook or OAuth | `MethodInfo` |
+| | `feature(code)` | [feature.get](https://apidocs.bitrix24.com/api-reference/common/system/feature-get.html) | webhook or OAuth | `bool` |
+| `client.options()` | `app_get(key)`, `app_set(&options)` | [app.option.get](https://apidocs.bitrix24.com/api-reference/common/settings/app-option-get.html), [app.option.set](https://apidocs.bitrix24.com/api-reference/common/settings/app-option-set.html) | OAuth only; writes by an administrator only | `Options`, `()` |
+| | `user_get(key)`, `user_set(&options)` | [user.option.get](https://apidocs.bitrix24.com/api-reference/common/settings/user-option-get.html), [user.option.set](https://apidocs.bitrix24.com/api-reference/common/settings/user-option-set.html) | OAuth only | `Options`, `()` |
+| `client.placements()` | `list(&params)`, `get()` | [placement.list](https://apidocs.bitrix24.com/api-reference/widgets/placement-list.html), [placement.get](https://apidocs.bitrix24.com/api-reference/widgets/placement-get.html) | OAuth only | `Vec<String>`, `Vec<Binding>` |
+| | `bind(&params)`, `unbind(&params)` | [placement.bind](https://apidocs.bitrix24.com/api-reference/widgets/placement-bind.html), [placement.unbind](https://apidocs.bitrix24.com/api-reference/widgets/placement-unbind.html) | OAuth only | `()`, `u64` |
 
-`client.application()` доступен с feature `typed`. Сервисы `options()` и `placements()` требуют ещё `oauth` и клиента из сессии OAuth: на вебхуке они возвращают `Error::Params` с именем метода до HTTP. Чтения повторяются после неоднозначных сбоев, как остальные чтения SDK. Записи следуют политике записей: после ответа 502 или обрыва SDK не повторяет запрос.
+`client.application()` is available with the `typed` feature. The `options()` and `placements()` services also require `oauth` and a client created from an OAuth session: on a webhook they return `Error::Params` with the method name before any HTTP request. Reads are retried after ambiguous failures, like other SDK reads. Writes follow the write policy: after a 502 response or a dropped connection, the SDK does not retry the request.
 
-## Сведения о приложении и портале
+## Application and portal info
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -32,15 +32,15 @@ async fn inspect(client: &Client) -> Result<()> {
 }
 ```
 
-У приложения `AppInfo` содержит `id`, `code`, `version`, `status`, `installed`, `payment_expired`, `days`, `language_id` и поля лицензии. Вебхук получает только `scope` и `license`, остальные поля равны `None`. Флаги `installed` и `payment_expired` читаются из JSON-булева, из `"Y"`/`"N"` и из `1`/`0` числом или строкой. `days` имеет тип `Days(i64)`: после окончания подписки портал присылает отрицательное число. SDK принимает целое числом или строкой, а также дробь без дробной части вроде `12.0`. Дробное значение вроде `1.5` даёт ошибку. `id` и `version` принимают число и строку с числом. Исходный JSON хранится в `raw`.
+For an application, `AppInfo` contains `id`, `code`, `version`, `status`, `installed`, `payment_expired`, `days`, `language_id` and the license fields. A webhook receives only `scope` and `license`, the other fields are `None`. The `installed` and `payment_expired` flags are read from a JSON boolean, from `"Y"`/`"N"` and from `1`/`0` as a number or a string. `days` has the type `Days(i64)`: after the subscription expires, the portal sends a negative number. The SDK accepts an integer as a number or a string, and a decimal without a fractional part, such as `12.0`. A fractional value such as `1.5` causes an error. `id` and `version` accept a number and a numeric string. The original JSON is kept in `raw`.
 
-`scopes(true)` передаёт `full: true` и возвращает все скоупы портала, `scopes(false)` — только выданные текущей авторизации. `method(name)` передаёт `name` и требует в ответе оба флага `isExisting` и `isAvailable`. Отсутствующий флаг или несуществующий метод с `isAvailable: true` дают `Error::Protocol`. `feature(code)` передаёт `CODE` и принимает только `value` со значением `Y` или `N`. Пустое имя метода или код функции дают `Error::Params` до HTTP.
+`scopes(true)` sends `full: true` and returns all scopes of the portal, `scopes(false)` returns only those granted to the current authorization. `method(name)` sends `name` and requires both flags, `isExisting` and `isAvailable`, in the response. A missing flag or a non-existent method with `isAvailable: true` gives `Error::Protocol`. `feature(code)` sends `CODE` and accepts only a `value` of `Y` or `N`. An empty method name or feature code gives `Error::Params` before any HTTP request.
 
-## Настройки приложения и пользователя
+## Application and user options
 
-`app.option.*` хранит значения на уровне приложения, `user.option.*` — отдельно для текущего пользователя. Тип `Options` — это `serde_json::Map<String, Value>`.
+`app.option.*` stores values at the application level, `user.option.*` stores them separately for the current user. The `Options` type is `serde_json::Map<String, Value>`.
 
-**`app.option.set` может вызвать только администратор портала.** Для остальных пользователей портал отвечает ошибкой `ACCESS_DENIED`, SDK возвращает её с кодом. Читать настройки приложения и вызывать `user.option.*` может любой пользователь приложения.
+**Only a portal administrator can call `app.option.set`.** For other users, the portal responds with an `ACCESS_DENIED` error, and the SDK returns it with the code. Any user of the application can read application options and call `user.option.*`.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -56,9 +56,9 @@ async fn remember(client: &Client) -> Result<Options> {
 }
 ```
 
-Без имени `app_get(None)` возвращает все настройки. Пустой PHP-массив `[]` означает пустую карту, другой тип ответа даёт `Error::Protocol`. С именем SDK кладёт значение в карту под этим именем, а `null` возвращает пустой картой. Значения передаются без преобразования. Запись принимает непустую карту с непустыми именами и подтверждается только результатом `true`. Любой другой результат даёт `Error::Protocol`, даже если портал мог сохранить значения.
+Without a name, `app_get(None)` returns all options. An empty PHP array `[]` means an empty map, any other response type gives `Error::Protocol`. With a name, the SDK puts the value into a map under that name and returns `null` as an empty map. Values are passed without conversion. A write accepts a non-empty map with non-empty names and is confirmed only by the result `true`. Any other result gives `Error::Protocol`, even if the portal may have saved the values.
 
-## Встройки
+## Placements
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -67,7 +67,7 @@ use bitrix24::typed::placements::{BindParams, UnbindParams};
 async fn tab(client: &Client) -> Result<u64> {
     let placements = client.placements();
     let mut params = BindParams::new("CRM_DEAL_DETAIL_TAB", "https://example.com/tab");
-    params.title = Some("Расчёт".into());
+    params.title = Some("Calculation".into());
     placements.bind(&params).await?;
     let bound = placements.get().await?;
     println!("{}", bound.len());
@@ -77,12 +77,12 @@ async fn tab(client: &Client) -> Result<u64> {
 }
 ```
 
-`BindParams` передаётся плоско в верхнем регистре: `PLACEMENT`, `HANDLER`, `TITLE`, `DESCRIPTION`, `GROUP_NAME`, `LANG_ALL`, `OPTIONS`, `USER_ID`. Пустые необязательные поля не отправляются. Пустой код встройки или URL дают `Error::Params` до HTTP. Повторная регистрация того же обработчика отклоняется порталом, SDK возвращает его ошибку с кодом.
+`BindParams` is sent flat in uppercase: `PLACEMENT`, `HANDLER`, `TITLE`, `DESCRIPTION`, `GROUP_NAME`, `LANG_ALL`, `OPTIONS`, `USER_ID`. Empty optional fields are not sent. An empty placement code or URL gives `Error::Params` before any HTTP request. The portal rejects a repeated registration of the same handler, and the SDK returns its error with the code.
 
-**`UnbindParams` без `handler` удаляет все обработчики приложения в этой встройке.** Чтобы снять один обработчик, используйте `UnbindParams::handler`. Результат `unbind` — `result.count`, неотрицательное целое числом или строкой с числом. Массив, строка или число вместо объекта со счётчиком, а также отрицательный, дробный или нечисловой счётчик дают `Error::Protocol`.
+**`UnbindParams` without `handler` removes all of the application's handlers at this placement.** To remove one handler, use `UnbindParams::handler`. The result of `unbind` is `result.count`, a non-negative integer as a number or a numeric string. An array, string or number instead of an object with the counter, as well as a negative, fractional or non-numeric counter, gives `Error::Protocol`.
 
-Строка `Binding` из `placement.get` содержит `placement`, `handler`, `user_id`, `title`, `description`, `group_name`, `options` и `lang_all`. Отсутствующие поля и `null` дают `None`. `ListParams` для `placement.list` передаёт `SCOPE` и `FULL` только если они заданы.
+A `Binding` row from `placement.get` contains `placement`, `handler`, `user_id`, `title`, `description`, `group_name`, `options` and `lang_all`. Missing fields and `null` give `None`. `ListParams` for `placement.list` sends `SCOPE` and `FULL` only if they are set.
 
-## Что подтверждается только на портале
+## What only a portal can confirm
 
-Контракты собраны по документации apidocs.bitrix24.ru и проверены локальными тестами на wiremock. На живом портале ещё не проверены: форма `app.info` для вебхука и приложения, ответ `app.option.get` и `user.option.get` для несуществующего имени и тип значений после записи, регистр параметров `placement.list`, состав полей `placement.get` и ответ `feature.get` на коробочной версии.
+The contracts are based on the apidocs.bitrix24.ru documentation and checked by local tests on wiremock. The following have not yet been checked on a live portal: the shape of `app.info` for a webhook and an application, the response of `app.option.get` and `user.option.get` for a non-existent name and the type of values after a write, the case of `placement.list` parameters, the set of fields in `placement.get`, and the `feature.get` response on the on-premise edition.

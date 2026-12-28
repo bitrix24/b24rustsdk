@@ -1,14 +1,14 @@
-# Типизированные методы Bitrix24 Rust SDK 0.1
+# Typed methods of Bitrix24 Rust SDK 0.1
 
-Включите Cargo feature `typed` у зависимости `bitrix24`. В локальной рабочей копии SDK запустить проверки можно командой `cargo test --locked --features typed`.
+Enable the `typed` Cargo feature on the `bitrix24` dependency. In a local working copy of the SDK, you can run the checks with `cargo test --locked --features typed`.
 
-С `typed` доступно 203 метода, из них 115 для REST v1 и 88 для REST v3. Добавьте `oauth` или `app`, чтобы открыть ещё 13 методов приложения в REST v1: подписки на события, настройки и встройки. Для проверки всех групп выполните `cargo test --locked --features typed,oauth`.
+With `typed`, 203 methods are available, 115 of them for REST v1 and 88 for REST v3. Add `oauth` or `app` to open 13 more REST v1 application methods: event subscriptions, options and placements. To check all groups, run `cargo test --locked --features typed,oauth`.
 
-Все 216 методов REST используют существующий `bitrix24::Client`, его авторизацию, транспорт и лимит попыток. Все типы параметров и ответов находятся в `bitrix24::typed`. Версию REST определяет базовый URL. Если она не подходит, вызов завершается до HTTP с `Error::V3Unsupported` для групп v1 на v3 или `Error::V1Unsupported` для групп v3 на v1.
+All 216 REST methods use the existing `bitrix24::Client`, its authorization, transport and attempt limit. All parameter and response types are in `bitrix24::typed`. The base URL determines the REST version. If it does not match, the call ends before any HTTP request with `Error::V3Unsupported` for v1 groups on v3 or `Error::V1Unsupported` for v3 groups on v1.
 
-## Пример
+## Example
 
-Функция принимает два уже настроенных клиента. Она читает текущего пользователя через v1 и запрашивает первую страницу его сделок через v3. Оба клиента должны обращаться к одному порталу. Для приложения создайте их из [одной сессии OAuth](oauth-v3.md).
+The function takes two clients that are already configured. It reads the current user through v1 and requests the first page of that user's deals through v3. Both clients must access the same portal. For an application, create them from [one OAuth session](oauth-v3.md).
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -31,62 +31,62 @@ async fn my_deals(v1: &Client, v3: &Client) -> Result<Vec<Deal>> {
 }
 ```
 
-В примере для фильтра используется `serde_json`. ID типа `bitrix24::Id` принимают в ответах число и числовую строку. При отправке SDK кодирует ID числом.
+The example uses `serde_json` for the filter. IDs of type `bitrix24::Id` accept a number or a numeric string in responses. When sending, the SDK encodes the ID as a number.
 
-## Методы и результаты
+## Methods and results
 
-Все вызовы асинхронные. В таблицах указан тип успешного значения внутри `bitrix24::Result`.
+All calls are asynchronous. The tables show the type of the successful value inside `bitrix24::Result`.
 
-### Пользователи, REST v1
+### Users, REST v1
 
-Используйте `client.user()` и типы из `bitrix24::typed::user` с URL вида `/rest/…/`.
+Use `client.user()` and the types from `bitrix24::typed::user` with a URL of the form `/rest/…/`.
 
-| Метод | REST | Результат |
+| Method | REST | Result |
 | --- | --- | --- |
-| `profile()` | `profile` | `Option<BasicProfile>`, пустой массив для неактивного пользователя даёт `None` |
+| `profile()` | `profile` | `Option<BasicProfile>`, an empty array for an inactive user gives `None` |
 | `current()` | `user.current` | `User` |
-| `get(&GetParams)` | `user.get` | `GetResult` с `users: Vec<User>`, `next` и `total` |
+| `get(&GetParams)` | `user.get` | `GetResult` with `users: Vec<User>`, `next` and `total` |
 | `search(&SearchParams)` | `user.search` | `GetResult` |
 | `fields()` | `user.fields` | `BTreeMap<String, String>` |
 | `admin()` | `user.admin` | `bool` |
 
-В `user::GetParams` доступны `filter`, `select`, `sort`, `order`, `admin_mode`, `image_resize` и `start`. Направление задаётся через `restv3::Direction`, размер фото через `user::ImageResize`. Для следующей страницы используйте смещение из `next`. Значение `start: Some(-1)` запрашивает страницу без подсчёта общего количества.
+`user::GetParams` provides `filter`, `select`, `sort`, `order`, `admin_mode`, `image_resize` and `start`. Set the direction with `restv3::Direction` and the photo size with `user::ImageResize`. For the next page, use the offset from `next`. The value `start: Some(-1)` requests a page without counting the total.
 
-### Подразделения, CRM и события приложения, REST v1
+### Departments, CRM and application events, REST v1
 
-| Группа | REST | Примеры, типы параметров и ответов |
+| Group | REST | Examples, parameter and response types |
 | --- | --- | --- |
-| `client.department()` | `department.get`, `fields`, `add`, `update`, `delete` | [Подразделения и поиск пользователей](typed-directory.md) |
-| `client.items()` | `crm.item.get`, `list`, `fields`, `add`, `update`, `delete` | [Элементы CRM и смарт-процессов](typed-items.md) |
-| `client.currencies()` | `crm.currency.fields`, `list`, `get`, `add`, `update`, `delete`, `base.get`, `base.set` | [Валюты CRM](typed-currencies.md) |
-| `client.currency_localizations()` | `crm.currency.localizations.fields`, `get`, `set`, `delete` | [Локализации валют](typed-currency-localizations.md) |
-| `client.product_rows()` | `crm.item.productrow.fields`, `get`, `list`, `getAvailableForPayment`, `add`, `update`, `delete`, `set` | [Товарные позиции CRM](typed-product-rows.md) |
-| `client.crm_types()` | `crm.type.list`, `get`, `getByEntityTypeId`, `fields`, `add`, `update`, `delete` | [Настройки смарт-процессов](typed-crm-types.md) |
-| `client.categories()` | `crm.category.list`, `get`, `fields`, `add`, `update`, `delete` | [Воронки CRM](typed-categories.md) |
-| `client.templates()` | `crm.documentgenerator.template.get`, `list`, `getfields`, `add`, `update`, `delete` | [Шаблоны документов](typed-templates.md). Вызов `fields` соответствует `getfields` |
-| `client.numerators()` | `crm.documentgenerator.numerator.get`, `list`, `add`, `update`, `delete` | [Нумераторы документов](typed-numerators.md) |
-| `client.statuses()` | `crm.status.get`, `list`, `fields`, `entity.types`, `entity.items`, `add`, `update`, `delete` | [Справочники и стадии](typed-statuses.md) |
-| `client.bank_details()` | `crm.requisite.bankdetail.fields`, `get`, `list`, `add`, `update`, `delete` | [Банковские реквизиты](typed-bank-details.md). У счёта свой ID |
-| `client.addresses()` | `crm.address.fields`, `list`, `add`, `update`, `delete`, `crm.enum.addresstype` | [Адреса](typed-addresses.md). Ключ состоит из типа адреса, типа и ID владельца |
-| `client.requisites()` | `crm.requisite.fields`, `get`, `list`, `add`, `update`, `delete` | [Реквизиты CRM](typed-requisites.md) для совместимости с v1 |
-| `client.requisite_links()` | `crm.requisite.link.fields`, `get`, `list`, `register`, `unregister` | [Связи с объектами CRM](typed-requisite-links.md). Ключ включает тип и ID объекта |
-| `client.requisite_presets()` | `crm.requisite.preset.fields`, `get`, `list`, `countries`, `add`, `update`, `delete` | [Шаблоны реквизитов](typed-requisite-presets-v1.md) и справочник стран |
-| `client.preset_fields()` | `crm.requisite.preset.field.fields`, `availabletoadd`, `get`, `list`, `add`, `update`, `delete` | [Поля шаблона](typed-preset-fields.md). В Rust список доступных кодов возвращает `available_to_add` |
-| `client.requisite_userfields()` | `crm.requisite.userfield.get`, `list`, `add`, `update`, `delete` | [Пользовательские поля реквизитов](typed-requisite-userfields.md). Изменение определения поля влияет на схему CRM |
-| `client.application()` | `app.info`, `scope`, `method.get`, `feature.get` | [Сведения о приложении и портале](typed-app.md), вебхук или OAuth |
-| `client.events()` | `events`, `event.get`, `event.bind`, `event.unbind`, `event.test` | [Подписки приложения](typed-events.md), только OAuth |
-| `client.options()` | `app.option.get`, `app.option.set`, `user.option.get`, `user.option.set` | [Настройки приложения и пользователя](typed-app.md#настройки-приложения-и-пользователя), только OAuth |
-| `client.placements()` | `placement.list`, `get`, `bind`, `unbind` | [Встройки](typed-app.md#встройки), только OAuth |
+| `client.department()` | `department.get`, `fields`, `add`, `update`, `delete` | [Departments and user search](typed-directory.md) |
+| `client.items()` | `crm.item.get`, `list`, `fields`, `add`, `update`, `delete` | [CRM and smart process items](typed-items.md) |
+| `client.currencies()` | `crm.currency.fields`, `list`, `get`, `add`, `update`, `delete`, `base.get`, `base.set` | [CRM currencies](typed-currencies.md) |
+| `client.currency_localizations()` | `crm.currency.localizations.fields`, `get`, `set`, `delete` | [Currency localizations](typed-currency-localizations.md) |
+| `client.product_rows()` | `crm.item.productrow.fields`, `get`, `list`, `getAvailableForPayment`, `add`, `update`, `delete`, `set` | [CRM product rows](typed-product-rows.md) |
+| `client.crm_types()` | `crm.type.list`, `get`, `getByEntityTypeId`, `fields`, `add`, `update`, `delete` | [Smart process settings](typed-crm-types.md) |
+| `client.categories()` | `crm.category.list`, `get`, `fields`, `add`, `update`, `delete` | [CRM categories (pipelines)](typed-categories.md) |
+| `client.templates()` | `crm.documentgenerator.template.get`, `list`, `getfields`, `add`, `update`, `delete` | [Document templates](typed-templates.md). The `fields` call corresponds to `getfields` |
+| `client.numerators()` | `crm.documentgenerator.numerator.get`, `list`, `add`, `update`, `delete` | [Document numerators](typed-numerators.md) |
+| `client.statuses()` | `crm.status.get`, `list`, `fields`, `entity.types`, `entity.items`, `add`, `update`, `delete` | [CRM dictionaries and stages](typed-statuses.md) |
+| `client.bank_details()` | `crm.requisite.bankdetail.fields`, `get`, `list`, `add`, `update`, `delete` | [Bank details](typed-bank-details.md). An account has its own ID |
+| `client.addresses()` | `crm.address.fields`, `list`, `add`, `update`, `delete`, `crm.enum.addresstype` | [Addresses](typed-addresses.md). The key consists of the address type, the owner type and the owner ID |
+| `client.requisites()` | `crm.requisite.fields`, `get`, `list`, `add`, `update`, `delete` | [CRM requisites](typed-requisites.md) for v1 compatibility |
+| `client.requisite_links()` | `crm.requisite.link.fields`, `get`, `list`, `register`, `unregister` | [Links to CRM objects](typed-requisite-links.md). The key includes the object type and ID |
+| `client.requisite_presets()` | `crm.requisite.preset.fields`, `get`, `list`, `countries`, `add`, `update`, `delete` | [Requisite presets](typed-requisite-presets-v1.md) and the country directory |
+| `client.preset_fields()` | `crm.requisite.preset.field.fields`, `availabletoadd`, `get`, `list`, `add`, `update`, `delete` | [Preset fields](typed-preset-fields.md). In Rust, `available_to_add` returns the list of available codes |
+| `client.requisite_userfields()` | `crm.requisite.userfield.get`, `list`, `add`, `update`, `delete` | [Requisite user fields](typed-requisite-userfields.md). Changing a field definition affects the CRM schema |
+| `client.application()` | `app.info`, `scope`, `method.get`, `feature.get` | [Application and portal info](typed-app.md), webhook or OAuth |
+| `client.events()` | `events`, `event.get`, `event.bind`, `event.unbind`, `event.test` | [Application subscriptions](typed-events.md), OAuth only |
+| `client.options()` | `app.option.get`, `app.option.set`, `user.option.get`, `user.option.set` | [Application and user options](typed-app.md#application-and-user-options), OAuth only |
+| `client.placements()` | `placement.list`, `get`, `bind`, `unbind` | [Placements](typed-app.md#placements), OAuth only |
 
-Для `crm.item.*` укажите `EntityTypeId`. Методы добавления и изменения возвращают сохранённый `Item`. Для подразделений метод добавления возвращает положительный `Id`, изменение и удаление возвращают `bool`.
+For `crm.item.*`, specify `EntityTypeId`. The add and update methods return the saved `Item`. For departments, the add method returns a positive `Id`, and update and delete return `bool`.
 
-С дополнительной функцией `multipart` шаблоны можно добавлять и обновлять через `add_multipart` и `update_multipart`. Оба варианта вызывают те же REST-методы, что и JSON, и учитываются в каталоге один раз. При чтении нумераторов используйте `next_start` из результата `list`, поскольку сервер не выдаёт обычный курсор `next`.
+With the additional `multipart` feature, you can add and update templates with `add_multipart` and `update_multipart`. Both variants call the same REST methods as JSON and are counted once in the catalog. When reading numerators, use `next_start` from the `list` result, because the server does not return the usual `next` cursor.
 
-### CRM и задачи, REST v3
+### CRM and tasks, REST v3
 
-Используйте URL вида `/rest/api/…/`. Параметры чтения общие для сделок, контактов, компаний, лидов и задач и находятся в `bitrix24::typed::restv3`. Методы CRM доступны через `client.crm()`, методы задач через `client.tasks()`. Типы лида находятся в `crm::leads`, остальных записей CRM в `crm`, задач и результатов в `tasks`. См. [операции записи CRM](typed-crm-writes.md), [лиды](typed-leads.md), [результаты задач](typed-task-actions.md) и [сравнение с Go SDK](go-parity.md).
+Use a URL of the form `/rest/api/…/`. Read parameters are shared by deals, contacts, companies, leads and tasks and are in `bitrix24::typed::restv3`. CRM methods are available through `client.crm()`, task methods through `client.tasks()`. Lead types are in `crm::leads`, other CRM records in `crm`, tasks and results in `tasks`. See [CRM write operations](typed-crm-writes.md), [leads](typed-leads.md), [task results](typed-task-actions.md) and the [comparison with the Go SDK](go-parity.md).
 
-| Метод | REST | Результат |
+| Method | REST | Result |
 | --- | --- | --- |
 | `deal_get(&GetParams)` | `crm.deal.get` | `Deal` |
 | `deal_list(&ListParams)` | `crm.deal.list` | `Vec<Deal>` |
@@ -119,44 +119,44 @@ async fn my_deals(v1: &Client, v3: &Client) -> Result<Vec<Deal>> {
 | `result_update(id, text)` | `tasks.task.result.update` | `TaskResult` |
 | `result_delete(id)` | `tasks.task.result.delete` | `bool` |
 
-- `GetParams::new(id)` оставляет выбор полей порталу. Для сделки, компании, контакта и задачи при таком чтении обязателен ID в ответе. Вернувшийся ID должен совпасть с запрошенным даже при узкой проекции, иначе клиент возвращает `Error::Protocol`. Для явного `select` укажите в том числе `"id"`, если он нужен. `Some(vec![])` передаёт пустой список полей. В этом случае CRM может вернуть пустой массив вместо объекта строки.
-- `ListParams` задаёт `select`, массив условий `Filter`, порядок `Order` и `Pagination`. Один вызов возвращает одну страницу из `result.items`. Используйте номер `page` от 1 или смещение `offset` вместе с `limit`.
-- `Order` сериализует ключи в порядке приоритета. Повтор имени поля вызывает ошибку до отправки. Типизированные списки сериализуются напрямую. В обходе страниц и batch v1 SDK сохраняет порядок ключей, переданный сериализатором.
-- Поля записей имеют тип `Option<T>`. И пропущенное поле, и JSON `null` дают `None`. Полный исходный JSON доступен в `raw` типа `Box<RawValue>`, включая пользовательские поля и связанные объекты. Для чтения отдельного поля можно вызвать `bitrix24::unwrap_key(&deal.raw, "UF_CRM_123")`. Данные из `raw` могут содержать персональные сведения.
+- `GetParams::new(id)` leaves the choice of fields to the portal. For a deal, company, contact and task, such a read requires an ID in the response. The returned ID must match the requested one even with a narrow projection, otherwise the client returns `Error::Protocol`. For an explicit `select`, include `"id"` as well if you need it. `Some(vec![])` sends an empty field list. In this case CRM may return an empty array instead of the record object.
+- `ListParams` sets `select`, the `Filter` array of conditions, the `Order` and the `Pagination`. One call returns one page from `result.items`. Use a `page` number starting from 1 or an `offset` together with `limit`.
+- `Order` serializes keys in priority order. A repeated field name causes an error before sending. Typed lists are serialized directly. In v1 pagination and batch, the SDK preserves the key order supplied by the serializer.
+- Record fields have the type `Option<T>`. Both a missing field and JSON `null` give `None`. The full original JSON is available in `raw` of type `Box<RawValue>`, including user fields and related objects. To read a single field, you can call `bitrix24::unwrap_key(&deal.raw, "UF_CRM_123")`. Data from `raw` may contain personal information.
 
-### Адреса объектов CRM, REST v3
+### CRM object addresses, REST v3
 
-| Сервис | Методы | Выбор записи |
+| Service | Methods | Record selection |
 | --- | --- | --- |
-| [`client.crm().addresses(owner)`](typed-owner-addresses.md) | `get`, `list`, `add`, `update`, `delete` | Отдельные маршруты для компании и контакта. Для работы через ID реквизита см. [адреса реквизитов](typed-requisite-addresses.md) |
-| [`client.crm().lead_addresses()`](typed-lead-addresses.md) | `get`, `set`, `delete` | У лида один адрес. Ключом служит ID лида |
-| [`client.crm().address_list(…)`](typed-lead-addresses.md) | `crm.address.list` | Общий список адресов в v3. У одноимённого [метода v1](typed-addresses.md) другой контракт |
+| [`client.crm().addresses(owner)`](typed-owner-addresses.md) | `get`, `list`, `add`, `update`, `delete` | Separate routes for a company and a contact. To work by requisite ID, see [requisite addresses](typed-requisite-addresses.md) |
+| [`client.crm().lead_addresses()`](typed-lead-addresses.md) | `get`, `set`, `delete` | A lead has one address. The key is the lead ID |
+| [`client.crm().address_list(…)`](typed-lead-addresses.md) | `crm.address.list` | General address list in v3. The [v1 method](typed-addresses.md) with the same name has a different contract |
 
-### Реквизиты компании и контакта, REST v3
+### Company and contact requisites, REST v3
 
-Выберите `Owner::Company` или `Owner::Contact` из `bitrix24::typed::crm::requisites` и вызовите `client.crm().requisites(owner)`. Тип владельца выбирает сегмент `company` или `contact` в имени метода. Каждая из 17 функций покрывает два разных REST-метода. Для новых интеграций ориентируйтесь на [справочник REST 3.0](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html).
+Choose `Owner::Company` or `Owner::Contact` from `bitrix24::typed::crm::requisites` and call `client.crm().requisites(owner)`. The owner type selects the `company` or `contact` segment in the method name. Each of the 17 functions covers two different REST methods. For new integrations, refer to the [REST 3.0 reference](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html).
 
-| Данные | Функции | Какие ID использовать |
+| Data | Functions | Which IDs to use |
 | --- | --- | --- |
-| [Реквизиты](typed-owner-requisites.md) | `get`, `list`, `add`, `update`, `delete` | Для списка и создания нужен ID владельца. Остальные операции принимают ID реквизита |
-| [Банковские реквизиты](typed-bank-requisites.md) | `bank_get`, `bank_list`, `bank_add`, `bank_update`, `bank_delete` | Для списка и создания нужен ID реквизита. Остальные операции принимают ID банковского реквизита |
-| [Адреса](typed-requisite-addresses.md) | `address_get`, `address_list`, `address_add`, `address_update`, `address_delete` | Список запрашивается по ID реквизита. Ключ отдельного адреса состоит из `requisiteId` и `typeId` |
-| [Шаблоны](typed-requisite-presets.md) | `preset_get`, `preset_list` | Получение по ID шаблона или список активных шаблонов без пагинации |
+| [Requisites](typed-owner-requisites.md) | `get`, `list`, `add`, `update`, `delete` | List and create need the owner ID. Other operations take the requisite ID |
+| [Bank details](typed-bank-requisites.md) | `bank_get`, `bank_list`, `bank_add`, `bank_update`, `bank_delete` | List and create need the requisite ID. Other operations take the bank details ID |
+| [Addresses](typed-requisite-addresses.md) | `address_get`, `address_list`, `address_add`, `address_update`, `address_delete` | The list is requested by requisite ID. The key of a single address consists of `requisiteId` and `typeId` |
+| [Presets](typed-requisite-presets.md) | `preset_get`, `preset_list` | Get by preset ID, or list active presets without pagination |
 
-У списков первых трёх групп есть `limit` и `offset`. Оставляйте `page` пустым. Все операции проверены на локальных ответах. [Живая проверка в RU](acceptance.md#crm-ru-wave7) охватила запись реквизитов компании и контакта, сопоставление банковских данных и адресов компании между версиями REST и выбор реквизитов в сделке.
+The lists of the first three groups have `limit` and `offset`. Leave `page` empty. All operations are checked against local responses. The [live check in RU](acceptance.md#crm-ru-wave7) covered writing company and contact requisites, matching company bank details and addresses between REST versions, and selecting requisites in a deal.
 
-### Поиск и выбор реквизитов, REST v3
+### Requisite lookup and selection, REST v3
 
-| Сервис | Функции | Назначение |
+| Service | Functions | Purpose |
 | --- | --- | --- |
-| [`client.crm().registration()`](typed-registration.md) | `lookup`, `company_add_by_inn`, `requisite_add_by_inn` | Поиск по российскому ИНН, регистрация компании или добавление реквизита. При частичном создании компании проверьте `partial_company_id` |
-| [`client.crm().requisite_directory()`](typed-requisite-directory.md) | `list`, `company_banks`, `contact_banks` | Общий список реквизитов и банковские счета по ID владельца. Вызов `crm.requisite.list` также доступен в REST v1 через `client.requisites()`, форматы запросов различаются |
-| [`client.crm().selection()`](typed-requisite-selection.md) | `deal_client_get`, `deal_client_set`, `deal_company_get`, `deal_company_set` | Прочитать, заменить или сбросить реквизиты клиента и продавца в сделке |
+| [`client.crm().registration()`](typed-registration.md) | `lookup`, `company_add_by_inn`, `requisite_add_by_inn` | Lookup by Russian INN, company registration or adding a requisite. If a company was created partially, check `partial_company_id` |
+| [`client.crm().requisite_directory()`](typed-requisite-directory.md) | `list`, `company_banks`, `contact_banks` | General list of requisites, and bank details by owner ID. The `crm.requisite.list` call is also available in REST v1 through `client.requisites()`, the request formats differ |
+| [`client.crm().selection()`](typed-requisite-selection.md) | `deal_client_get`, `deal_client_set`, `deal_company_get`, `deal_company_set` | Read, replace or clear the client's and seller's requisites in a deal |
 
-## Запись и повторы
+## Writes and retries
 
-В `DealFields`, `ContactFields`, `CompanyFields`, `LeadFields` и `TaskFields` значение `None` пропускает поле. Явные `false`, ноль, пустая строка и пустой вектор передаются. У контактов и компаний заданные списки заменяют прежние значения, пустой список их очищает. Для телефонов, почты, сайтов и мессенджеров используйте `FieldValueInput` при записи и `FieldValue` при чтении. Дополнительные поля и явный JSON `null` передайте в `extra`. Типизированное значение имеет приоритет при совпадении имён.
+In `DealFields`, `ContactFields`, `CompanyFields`, `LeadFields` and `TaskFields`, a `None` value omits the field. Explicit `false`, zero, an empty string and an empty vector are sent. For contacts and companies, supplied lists replace the previous values, and an empty list clears them. For phones, email, websites and messengers, use `FieldValueInput` for writes and `FieldValue` for reads. Pass additional fields and an explicit JSON `null` in `extra`. If names match, the typed value takes precedence.
 
-Для создания задачи задайте `title`, `creator_id`, `responsible_id` и `fields: TaskFields`. Обновление принимает ID задачи отдельно и `UpdateParams` с необязательными `title`, `responsible_id` и набором `fields`. При создании SDK проверяет положительный ID в `result.item.id` у задачи и в `result.id` у CRM. Обновление записи CRM или самой задачи и все шесть методов удаления читают строго логический `result.result`, включая `false`. При добавлении и обновлении результата задачи возвращается `TaskResult` из `result.item`.
+To create a task, set `title`, `creator_id`, `responsible_id` and `fields: TaskFields`. An update takes the task ID separately and `UpdateParams` with optional `title`, `responsible_id` and a set of `fields`. On creation, the SDK checks for a positive ID in `result.item.id` for a task and in `result.id` for CRM. Updating a CRM record or the task itself and all six delete methods read a strictly boolean `result.result`, including `false`. Adding and updating a task result returns `TaskResult` from `result.item`.
 
-Чтения используют `CallOptions::idempotent()`. Записи используют `CallOptions::default()`. Клиент может повторить их при верхнеуровневом `QUERY_LIMIT_EXCEEDED`. После потери соединения или ответа 5xx без кода SDK автоматически не повторяет запись. Перед ручным повтором проверьте, успел ли портал применить изменения.
+Reads use `CallOptions::idempotent()`. Writes use `CallOptions::default()`. The client can retry them on a top-level `QUERY_LIMIT_EXCEEDED`. After a dropped connection or a 5xx response without a code, the SDK does not automatically retry a write. Before a manual retry, check whether the portal has already applied the changes.

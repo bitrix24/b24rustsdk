@@ -1,21 +1,21 @@
-# Валюты CRM в REST v1
+# CRM currencies in REST v1
 
-Включите Cargo feature `typed` и вызовите `client.currencies()` на клиенте REST v1. Типы доступны в `bitrix24::typed::currencies`. Нужен скоуп `crm`. Для чтения нужен доступ хотя бы к одному объекту CRM, для записи — право менять настройки CRM. На REST v3 все восемь методов возвращают `Error::V3Unsupported` с именем метода до проверки параметров и отправки HTTP-запроса.
+Enable the Cargo feature `typed` and call `client.currencies()` on a REST v1 client. The types are available in `bitrix24::typed::currencies`. The `crm` scope is required. Reading requires access to at least one CRM object, writing requires permission to change CRM settings. On REST v3, all eight methods return `Error::V3Unsupported` with the method name before checking the parameters or sending an HTTP request.
 
-| Метод SDK | Метод REST и параметры | Результат внутри `bitrix24::Result` |
+| SDK method | REST method and parameters | Result inside `bitrix24::Result` |
 | --- | --- | --- |
-| `fields()` | [crm.currency.fields](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-fields.html) без параметров | `Fields` из `result`, описания по именам полей |
-| `get(id)` | [crm.currency.get](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-get.html) принимает `id` | `Currency` с запрошенным кодом |
-| `list(&params)` | [crm.currency.list](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-list.html) принимает необязательный `order` | `ListResult` с массивом `currencies` из `result` и внешним `total` |
-| `add(&fields)` | [crm.currency.add](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-add.html) принимает `fields` | `String` с кодом созданной валюты |
-| `update(id, &fields)` | [crm.currency.update](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-update.html) принимает **`ID`** и `fields` | `bool` |
-| `delete(id)` | [crm.currency.delete](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-delete.html) принимает `id` | `bool` |
-| `base_get()` | [crm.currency.base.get](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-base-get.html) без параметров | `String` с кодом базовой валюты |
-| `base_set(id)` | [crm.currency.base.set](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-base-set.html) принимает `id` | `bool` |
+| `fields()` | [crm.currency.fields](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-fields.html) without parameters | `Fields` from `result`, descriptions by field name |
+| `get(id)` | [crm.currency.get](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-get.html) takes `id` | `Currency` with the requested code |
+| `list(&params)` | [crm.currency.list](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-list.html) takes an optional `order` | `ListResult` with the `currencies` array from `result` and the outer `total` |
+| `add(&fields)` | [crm.currency.add](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-add.html) takes `fields` | `String` with the code of the created currency |
+| `update(id, &fields)` | [crm.currency.update](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-update.html) takes **`ID`** and `fields` | `bool` |
+| `delete(id)` | [crm.currency.delete](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-delete.html) takes `id` | `bool` |
+| `base_get()` | [crm.currency.base.get](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-base-get.html) without parameters | `String` with the base currency code |
+| `base_set(id)` | [crm.currency.base.set](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-base-set.html) takes `id` | `bool` |
 
-## Прочитать курс
+## Read an exchange rate
 
-Код валюты состоит из трёх латинских букв. SDK передаёт регистр как есть, сравнивает коды в ответах `get` и `add` без учёта регистра и возвращает написание из ответа. Список допустимых валют определяет Битрикс24.
+A currency code consists of three Latin letters. The SDK sends the case as is, compares the codes in `get` and `add` responses case-insensitively and returns the spelling from the response. Bitrix24 determines the list of allowed currencies.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -35,13 +35,13 @@ async fn by_name(client: &Client) -> Result<ListResult> {
 }
 ```
 
-Метод `list` возвращает все валюты за один запрос. Укажите `sort`, `currency` или `name` для сортировки. Порядок ключей сохраняется, Битрикс24 учитывает первый. `ListParams::default()` опускает `order`. Счётчик `total` берётся из ответа без пересчёта. При отсутствии счётчика возвращается `None`, при нуле — `Some(0)`.
+The `list` method returns all currencies in one request. Specify `sort`, `currency` or `name` to sort. The order of the keys is preserved, and Bitrix24 uses the first one. `ListParams::default()` omits `order`. The `total` count is taken from the response without recalculation. A missing count returns `None`, a zero count returns `Some(0)`.
 
-Каждая строка должна содержать код `CURRENCY`. Повтор кода, две базовые валюты и нулевой номинал дают `Error::Protocol`. Для остальных полей отсутствие значения и `null` дают `None`. Номинал представлен типом `Count`, число десятичных знаков — `DecimalPlaces`, индекс сортировки — `SortIndex`. Типы читают целые числа и их строковую запись. Вложенные настройки используют те же типы, что и [отдельный сервис локализаций](typed-currency-localizations.md). Поля верхнего уровня описывают текущий язык. В ответе `get` все языки доступны в `lang`. Объект `{}` и пустой массив `[]` означают пустую карту локализаций. У валюты, локализации и описания поля есть `raw` с исходным JSON, включая неизвестные поля. Не записывайте его в журнал.
+Each row must contain the `CURRENCY` code. A repeated code, two base currencies and a zero number of units give `Error::Protocol`. For the other fields, a missing value and `null` give `None`. The number of units is represented by the `Count` type, the number of decimal places by `DecimalPlaces`, and the sorting index by `SortIndex`. These types read integers and their string form. Nested settings use the same types as the [separate localization service](typed-currency-localizations.md). Top-level fields describe the current language. In a `get` response, all languages are available in `lang`. The object `{}` and the empty array `[]` mean an empty localization map. A currency, a localization and a field description have `raw` with the original JSON, including unknown fields. Do not log it.
 
-## Создать валюту и изменить курс
+## Create a currency and change its rate
 
-В `AMOUNT_CNT` укажите номинал, а в `AMOUNT` — его стоимость в базовой валюте. Оба значения должны быть больше нуля. `Rate` читает JSON-число или строку с записью числа. SDK передаёт курс JSON-числом без преобразования в `f64` и сохраняет конечные нули. Для [курса в Битрикс24](https://apidocs.bitrix24.ru/api-reference/crm/data-types.html#crm_currency) указана точность четыре знака после запятой. Для малых значений можно увеличить номинал.
+Specify the number of currency units in `AMOUNT_CNT` and their price in the base currency in `AMOUNT`. Both values must be greater than zero. `Rate` reads a JSON number or a string with a number in it. The SDK sends the rate as a JSON number without converting it to `f64` and keeps trailing zeros. For the [rate in Bitrix24](https://apidocs.bitrix24.com/api-reference/crm/data-types.html#crm_currency), the stated precision is four decimal places. For small values, you can increase the number of units.
 
 ```rust
 use bitrix24::typed::currencies::Rate;
@@ -75,12 +75,12 @@ async fn change_rate(client: &Client) -> Result<bool> {
 }
 ```
 
-Для [новой локализации](https://apidocs.bitrix24.ru/api-reference/crm/data-types.html#crm_currency_localization) нужен `FORMAT_STRING` с символом `#` на месте суммы. При создании валюты SDK проверяет шаблон каждого переданного языка. При обновлении существующей локализации можно передать только изменённые настройки. Если язык новый, добавьте шаблон и при обновлении. Наличие языка проверяет Битрикс24. Чтобы убрать разделитель разрядов, используйте `ThousandsVariant::None`. Для своего разделителя при добавлении передайте `ThousandsVariant::Custom` и HTML-код символа в `thousands_sep`.
+A [new localization](https://apidocs.bitrix24.com/api-reference/crm/data-types.html#crm_currency_localization) requires `FORMAT_STRING` with the `#` character in place of the amount. When a currency is created, the SDK checks the template of each supplied language. When updating an existing localization, you can pass only the changed settings. If the language is new, add the template on update too. Bitrix24 checks whether the language exists. To remove the thousands separator, use `ThousandsVariant::None`. For a custom separator on add, pass `ThousandsVariant::Custom` and the HTML code of the character in `thousands_sep`.
 
-Битрикс24 игнорирует `BASE` при создании и обновлении. SDK отклоняет пустое изменение и изменение только `BASE`. Для смены базовой валюты используйте `base_set`. **После смены базовой валюты нужно обновить курсы остальных валют.** Автоматического пересчёта нет. Базовую валюту и валюту отчётов удалить нельзя.
+Bitrix24 ignores `BASE` on creation and update. The SDK rejects an empty change and a change of `BASE` alone. To change the base currency, use `base_set`. **After changing the base currency, you must update the rates of the other currencies.** There is no automatic recalculation. The base currency and the reporting currency cannot be deleted.
 
-## Ошибки и повторы
+## Errors and retries
 
-- `update`, `delete` и `base_set` возвращают логическое значение из ответа. `Ok(false)` не подтверждает выполнение операции. Число и строка вместо логического значения вызывают ошибку протокола.
-- Пропущенный или равный `null` результат, конфликт результата с ошибкой и несовпадение кода валюты в `add` или `get` приводят к `Error::Protocol`.
-- `fields`, `get`, `list` и `base_get` используют `CallOptions::idempotent()`. После HTTP 502 без кода API клиент повторяет только чтения в пределах бюджета попыток. Для записей действует стандартная политика SDK. При явном отказе `QUERY_LIMIT_EXCEEDED` возможен повтор. При неоднозначном исходе записи проверьте состояние валюты перед ручным повтором.
+- `update`, `delete` and `base_set` return the boolean value from the response. `Ok(false)` does not confirm that the operation was performed. A number or a string instead of a boolean value causes a protocol error.
+- An omitted or `null` result, a conflict between the result and an error, and a currency code mismatch in `add` or `get` cause `Error::Protocol`.
+- `fields`, `get`, `list` and `base_get` use `CallOptions::idempotent()`. After HTTP 502 without an API code, the client retries only reads, within the attempt budget. The standard SDK policy applies to writes. On an explicit `QUERY_LIMIT_EXCEEDED` rejection, a retry is possible. If the outcome of a write is ambiguous, check the state of the currency before a manual retry.

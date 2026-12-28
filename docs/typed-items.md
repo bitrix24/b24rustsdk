@@ -1,27 +1,27 @@
-# Универсальные методы CRM в REST v1
+# Universal CRM methods in REST v1
 
-Включите Cargo feature `typed` и вызовите `client.items()` у клиента REST v1 с адресом `/rest/…/` и правами на `crm`. Все типы ниже доступны в `bitrix24::typed::crm::items`. На адресе REST v3 `/rest/api/…/` каждый из шести методов вернёт `Error::V3Unsupported` до отправки HTTP-запроса.
+Enable the `typed` Cargo feature and call `client.items()` on a REST v1 client with a `/rest/…/` endpoint and `crm` permissions. All types below are available in `bitrix24::typed::crm::items`. With a REST v3 `/rest/api/…/` endpoint, each of the six methods returns `Error::V3Unsupported` before sending an HTTP request.
 
-Битрикс24 помечает `crm.item.*` как устаревшие методы. В REST 3.0 тип объекта входит в имя метода. Например, для сделки вместо `crm.item.list` с `entityTypeId = 2` используется `crm.deal.list`. Для документов CRM и КЭДО в [руководстве по переходу на REST 3.0](https://apidocs.bitrix24.ru/api-reference/crm/migration.html) пока рекомендованы универсальные методы предыдущей версии.
+Bitrix24 marks `crm.item.*` as deprecated methods. In REST 3.0, the object type is part of the method name. For example, for a deal, `crm.deal.list` is used instead of `crm.item.list` with `entityTypeId = 2`. For CRM documents and HR documents, the [REST 3.0 migration guide](https://apidocs.bitrix24.com/api-reference/crm/migration.html) still recommends the universal methods of the previous version.
 
-## Параметры и ответы
+## Parameters and responses
 
-`EntityTypeId` задаёт тип объекта, а `bitrix24::Id` идентифицирует запись внутри этого типа. Для сделки используйте `EntityTypeId::DEAL`. Для смарт-процесса передайте в `EntityTypeId::new` значение поля `entityTypeId` из [crm.type.list](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-list.html). Оба идентификатора отправляются числами. SDK читает их и из чисел, и из десятичных строк.
+`EntityTypeId` sets the object type, and `bitrix24::Id` identifies a record within that type. For a deal, use `EntityTypeId::DEAL`. For a smart process, pass the value of the `entityTypeId` field from [crm.type.list](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-list.html) to `EntityTypeId::new`. Both identifiers are sent as numbers. The SDK reads them from both numbers and decimal strings.
 
-В таблице приведены имена полей JSON и успешные значения внутри `bitrix24::Result`. Ссылки ведут на официальные описания методов.
+The table lists JSON field names and successful values inside `bitrix24::Result`. The links lead to the official method descriptions.
 
-| Вызов | REST | Параметры запроса | Успешный результат |
+| Call | REST | Request parameters | Successful result |
 | --- | --- | --- | --- |
-| `get(&GetParams)` | [crm.item.get](https://apidocs.bitrix24.ru/api-reference/crm/universal/crm-item-get.html) | `entityTypeId`, `id` | `Item` из `result.item` |
-| `list(&ListParams)` | [crm.item.list](https://apidocs.bitrix24.ru/api-reference/crm/universal/crm-item-list.html) | `entityTypeId`, при необходимости `select`, `filter`, `order`, `start` | `ListResult` с записями из `result.items` и верхнеуровневыми `next` и `total` |
-| `add(kind, &fields)` | [crm.item.add](https://apidocs.bitrix24.ru/api-reference/crm/universal/crm-item-add.html) | `entityTypeId`, `fields` | Созданный `Item` из `result.item` |
-| `update(kind, id, &fields)` | [crm.item.update](https://apidocs.bitrix24.ru/api-reference/crm/universal/crm-item-update.html) | `entityTypeId`, `id`, `fields` | Обновлённый `Item` из `result.item` |
-| `delete(kind, id)` | [crm.item.delete](https://apidocs.bitrix24.ru/api-reference/crm/universal/crm-item-delete.html) | `entityTypeId`, `id` | `()` только при `"result": []` |
-| `fields(kind)` | [crm.item.fields](https://apidocs.bitrix24.ru/api-reference/crm/universal/crm-item-fields.html) | `entityTypeId` | `Fields` из `result.fields`, словарь описаний `Field` по имени поля |
+| `get(&GetParams)` | [crm.item.get](https://apidocs.bitrix24.com/api-reference/crm/universal/crm-item-get.html) | `entityTypeId`, `id` | `Item` from `result.item` |
+| `list(&ListParams)` | [crm.item.list](https://apidocs.bitrix24.com/api-reference/crm/universal/crm-item-list.html) | `entityTypeId`, and if needed `select`, `filter`, `order`, `start` | `ListResult` with records from `result.items` and the top-level `next` and `total` |
+| `add(kind, &fields)` | [crm.item.add](https://apidocs.bitrix24.com/api-reference/crm/universal/crm-item-add.html) | `entityTypeId`, `fields` | The created `Item` from `result.item` |
+| `update(kind, id, &fields)` | [crm.item.update](https://apidocs.bitrix24.com/api-reference/crm/universal/crm-item-update.html) | `entityTypeId`, `id`, `fields` | The updated `Item` from `result.item` |
+| `delete(kind, id)` | [crm.item.delete](https://apidocs.bitrix24.com/api-reference/crm/universal/crm-item-delete.html) | `entityTypeId`, `id` | `()` only for `"result": []` |
+| `fields(kind)` | [crm.item.fields](https://apidocs.bitrix24.com/api-reference/crm/universal/crm-item-fields.html) | `entityTypeId` | `Fields` from `result.fields`, a map of `Field` descriptions by field name |
 
-По умолчанию клиент пропускает `useOriginalUfNames`, и портал использует camelCase. Вызов `client.items().use_original_uf_names(YesNo::Yes)` передаёт `"useOriginalUfNames":"Y"` для исходных имён вида `UF_CRM_…`. Режим `YesNo::No` явно передаёт `"N"`. Настройка действует на выбранную группу вызовов. Метод `delete` принимает только два идентификатора. SDK сохраняет написание ключей в `select`, `filter`, `order` и `extra`.
+By default, the client omits `useOriginalUfNames`, and the portal uses camelCase. The call `client.items().use_original_uf_names(YesNo::Yes)` passes `"useOriginalUfNames":"Y"` for original names of the form `UF_CRM_…`. The `YesNo::No` mode explicitly passes `"N"`. The setting applies to the selected group of calls. The `delete` method takes only the two identifiers. The SDK preserves the spelling of keys in `select`, `filter`, `order` and `extra`.
 
-## Чтение и сортировка
+## Reading and sorting
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -45,14 +45,14 @@ async fn smart_item(client: &Client, id: Id) -> Result<Item> {
 }
 ```
 
-- `filter` — JSON-объект с условиями вида `{">id": 10, "@stageId": ["NEW", "WON"]}`. Для пользовательских полей типа `boolean` в фильтре используйте `1` и `0`. По полю `fm` нельзя фильтровать и сортировать. Для чтения используйте `select: ["*"]` или пропустите `select`. В описании `crm.item.list` допускается явный выбор `fm`, а [справочник полей](https://apidocs.bitrix24.ru/api-reference/crm/universal/object-fields.html) ограничивает его. Проверяйте результат на своём портале.
-- `Order` сохраняет приоритет ключей. В примере сервер сначала сортирует по названию, а при совпадении — по убыванию ID. Повтор ключа даёт `Error::Params` до отправки запроса.
-- `list` возвращает одну страницу до 50 записей. Для продолжения преобразуйте смещение из `next` с помощью `i64::try_from` и передайте в `start`. Если `next` отсутствует, следующей страницы нет. SDK различает отсутствующий `total` и `Some(0)`. Значение `start: Some(-1)` передаётся как есть. Ограничения режима без подсчёта описаны в [рекомендациях для больших выборок](https://apidocs.bitrix24.ru/settings/performance/huge-data.html).
-- Пустая страница имеет форму `{"result":{"items":[]}}`. Если `items` отсутствует, имеет другой тип или содержит элементы, которые не являются объектами, SDK вернёт `Error::Protocol`.
-- В `Item` и `Field` пропущенное поле и JSON `null` дают `None`. В списке может отсутствовать даже `id`. Если в записи есть `entityTypeId`, он должен совпадать с типом из запроса. Для `get`, `add` и `update` SDK требует положительный `result.item.id`. Для `get` и `update` он должен совпадать с запрошенным ID.
-- `raw` хранит исходный JSON записи или описания поля в `Box<RawValue>`. Например, `bitrix24::unwrap_key(&item.raw, "fm")` извлекает мультиполя. В `raw` могут быть персональные данные. Не выводите их в журнал.
+- `filter` is a JSON object with conditions of the form `{">id": 10, "@stageId": ["NEW", "WON"]}`. For user fields of the `boolean` type, use `1` and `0` in the filter. The `fm` field cannot be used for filtering or sorting. To read it, use `select: ["*"]` or omit `select`. The `crm.item.list` description allows selecting `fm` explicitly, but the [field reference](https://apidocs.bitrix24.com/api-reference/crm/universal/object-fields.html) restricts this. Check the result on your own portal.
+- `Order` preserves the priority of keys. In the example, the server sorts by title first and, for equal titles, by descending ID. A repeated key gives `Error::Params` before the request is sent.
+- `list` returns one page of up to 50 records. To continue, convert the offset from `next` with `i64::try_from` and pass it in `start`. If `next` is absent, there is no next page. The SDK distinguishes an absent `total` from `Some(0)`. The value `start: Some(-1)` is passed as is. The limitations of the mode without counting are described in the [recommendations for large selections](https://apidocs.bitrix24.com/settings/performance/huge-data.html).
+- An empty page has the form `{"result":{"items":[]}}`. If `items` is absent, has a different type or contains elements that are not objects, the SDK returns `Error::Protocol`.
+- In `Item` and `Field`, an omitted field and JSON `null` become `None`. In a list, even `id` can be absent. If a record contains `entityTypeId`, it must match the type from the request. For `get`, `add` and `update`, the SDK requires a positive `result.item.id`. For `get` and `update`, it must match the requested ID.
+- `raw` stores the original JSON of the record or field description in `Box<RawValue>`. For example, `bitrix24::unwrap_key(&item.raw, "fm")` extracts multifields. `raw` can contain personal data. Do not log it.
 
-## Изменение полей и повторы
+## Changing fields and retries
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -60,7 +60,7 @@ use bitrix24::typed::crm::items::{EntityTypeId, Item, ItemFields, YesNo};
 
 async fn update_deal(client: &Client, id: Id) -> Result<Item> {
     let fields = ItemFields {
-        title: Some("Поставка оборудования".into()),
+        title: Some("Equipment delivery".into()),
         opened: Some(YesNo::No),
         ..Default::default()
     };
@@ -68,6 +68,6 @@ async fn update_deal(client: &Client, id: Id) -> Result<Item> {
 }
 ```
 
-При создании и изменении `ItemFields` пропускает поля со значением `None`. Ноль, пустая строка и пустой список отправляются. Для `opened` используйте `YesNo`. В `extra` можно указать дополнительные поля и явный JSON `null`. При совпадении ключа заданное типизированное значение имеет приоритет. Портал может проигнорировать неизвестное поле, поэтому проверяйте имена и доступность через `fields(kind)`.
+On creation and update, `ItemFields` omits fields with the value `None`. Zero, an empty string and an empty list are sent. For `opened`, use `YesNo`. In `extra`, you can specify additional fields and an explicit JSON `null`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The portal can ignore an unknown field, so check names and availability with `fields(kind)`.
 
-Чтения `get`, `list` и `fields` используют `CallOptions::idempotent()` и лимит попыток клиента. Записи `add`, `update` и `delete` используют стандартную политику клиента. При обрыве соединения или HTTP 502 без кода REST клиент не повторяет запись. Перед ручным повтором проверьте состояние элемента. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах лимита клиента.
+The reads `get`, `list` and `fields` use `CallOptions::idempotent()` and the client's attempt limit. The writes `add`, `update` and `delete` use the client's standard policy. After a dropped connection or HTTP 502 without a REST code, the client does not retry a write. Before you retry manually, check the state of the item. An explicit `QUERY_LIMIT_EXCEEDED` rejection can be retried within the client's limit.

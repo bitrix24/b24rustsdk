@@ -1,19 +1,19 @@
-# Банковские реквизиты CRM в REST v1
+# CRM bank details in REST v1
 
-Включите Cargo feature `typed` и используйте `client.bank_details()` с адресом REST v1 и скоупом `crm`. Типы доступны в `bitrix24::typed::bank_details`. Битрикс24 помечает эти методы как `DEPRECATED`. На клиенте REST v3 каждый вызов возвращает `Error::V3Unsupported` с точным именем метода до проверки параметров и отправки запроса.
+Enable the Cargo feature `typed` and use `client.bank_details()` with a REST v1 endpoint and the `crm` scope. The types are available in `bitrix24::typed::bank_details`. Bitrix24 marks these methods as `DEPRECATED`. On a REST v3 client, each call returns `Error::V3Unsupported` with the exact method name before checking the parameters or sending a request.
 
-У одного реквизита компании или контакта может быть несколько банковских реквизитов. В поле `ENTITY_ID` передавайте ID родительского [реквизита](typed-requisites.md). Для чтения, изменения и удаления одной банковской записи используйте её собственный `ID`.
+One requisite of a company or contact can have several bank details. In the `ENTITY_ID` field, pass the ID of the parent [requisite](typed-requisites.md). To read, update or delete one bank record, use its own `ID`.
 
-| Вызов SDK | Метод и параметры | Результат |
+| SDK call | Method and parameters | Result |
 | --- | --- | --- |
-| `fields()` | [crm.requisite.bankdetail.fields](https://apidocs.bitrix24.ru/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-fields.html) без параметров | `Fields` из `result`, словарь описаний по коду поля |
-| `get(id)` | [crm.requisite.bankdetail.get](https://apidocs.bitrix24.ru/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-get.html) принимает `id` | Объект `BankDetail` с запрошенным ID из `result` |
-| `list(&params)` | [crm.requisite.bankdetail.list](https://apidocs.bitrix24.ru/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-list.html) принимает необязательные `select`, `filter`, `order` и `start` | `ListResult` с массивом `bank_details` из `result` и внешними `next`, `total` |
-| `add(&fields)` | [crm.requisite.bankdetail.add](https://apidocs.bitrix24.ru/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-add.html) принимает объект `fields` | Положительный `Id` новой записи |
-| `update(id, &fields)` | [crm.requisite.bankdetail.update](https://apidocs.bitrix24.ru/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-update.html) принимает `id` и объект `fields` | `bool` из `result`, включая `false` |
-| `delete(id)` | [crm.requisite.bankdetail.delete](https://apidocs.bitrix24.ru/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-delete.html) принимает `id` | `bool` из `result`, включая `false` |
+| `fields()` | [crm.requisite.bankdetail.fields](https://apidocs.bitrix24.com/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-fields.html) without parameters | `Fields` from `result`, a map of descriptions by field code |
+| `get(id)` | [crm.requisite.bankdetail.get](https://apidocs.bitrix24.com/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-get.html) takes `id` | `BankDetail` object with the requested ID from `result` |
+| `list(&params)` | [crm.requisite.bankdetail.list](https://apidocs.bitrix24.com/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-list.html) takes optional `select`, `filter`, `order` and `start` | `ListResult` with the `bank_details` array from `result` and the outer `next`, `total` |
+| `add(&fields)` | [crm.requisite.bankdetail.add](https://apidocs.bitrix24.com/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-add.html) takes the `fields` object | Positive `Id` of the new record |
+| `update(id, &fields)` | [crm.requisite.bankdetail.update](https://apidocs.bitrix24.com/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-update.html) takes `id` and the `fields` object | `bool` from `result`, including `false` |
+| `delete(id)` | [crm.requisite.bankdetail.delete](https://apidocs.bitrix24.com/api-reference/crm/requisites/bank-detail/crm-requisite-bank-detail-delete.html) takes `id` | `bool` from `result`, including `false` |
 
-## Прочитать одну страницу
+## Read one page
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -31,11 +31,11 @@ async fn accounts(client: &Client, requisite: Id, start: Option<u64>) -> Result<
 }
 ```
 
-Страница содержит до 50 записей. Для первой передайте `None`, для следующей — значение `page.next`. Завершите обход при `next == None`. У `total` значение `None` означает, что сервер пропустил счётчик, а `Some(0)` означает ноль совпадений.
+A page contains up to 50 records. For the first page pass `None`, for the next one pass the value of `page.next`. Stop when `next == None`. For `total`, the value `None` means that the server omitted the count, and `Some(0)` means zero matches.
 
-При пустом или пропущенном `select` сервер выбирает все доступные поля. В этом случае и при выборе `ID` или `*` SDK требует положительный ID в каждой строке. В остальных выборках ID может отсутствовать. Если сервер вернул `ENTITY_TYPE_ID`, допустимо только значение `8` (реквизит).
+With an empty or omitted `select`, the server selects all available fields. In this case, and when `ID` or `*` is selected, the SDK requires a positive ID in each row. In other selections, the ID may be absent. If the server returned `ENTITY_TYPE_ID`, only the value `8` (requisite) is allowed.
 
-Пропущенное поле и JSON `null` дают `None`. ID и `SORT` могут прийти числами или десятичными строками. Номера счетов и коды банка остаются строками с ведущими нулями. `RQ_BIK` и `RQ_BIC` — разные поля. У записи и описания поля есть `raw` с исходным JSON, включая неизвестные ключи. Не записывайте банковские данные и `raw` в журнал.
+An omitted field and JSON `null` give `None`. IDs and `SORT` can arrive as numbers or decimal strings. Account numbers and bank codes remain strings with leading zeros. `RQ_BIK` and `RQ_BIC` are different fields. A record and a field description have `raw` with the original JSON, including unknown keys. Do not log bank data or `raw`.
 
 ```rust
 use bitrix24::typed::bank_details::{BankDetail, SortIndex};
@@ -50,33 +50,33 @@ assert!(row.id.is_none() && row.comments.is_none());
 # Ok::<(), serde_json::Error>(())
 ```
 
-## Создать и изменить банковский реквизит
+## Create and update a bank detail
 
 ```no_run
 use bitrix24::{Client, Id, Result};
 use bitrix24::typed::bank_details::BankDetailFields;
 
 async fn create(client: &Client, requisite: Id) -> Result<Id> {
-    let mut fields = BankDetailFields::new(requisite, "Основной счёт");
-    fields.rq_bank_name = Some("Банк Пример".into());
+    let mut fields = BankDetailFields::new(requisite, "Main account");
+    fields.rq_bank_name = Some("Example Bank".into());
     client.bank_details().add(&fields).await
 }
 
 async fn rename(client: &Client, id: Id) -> Result<bool> {
     let fields = BankDetailFields {
-        name: Some("Резервный счёт".into()),
+        name: Some("Reserve account".into()),
         ..Default::default()
     };
     client.bank_details().update(id, &fields).await
 }
 ```
 
-Для `add` передайте положительный `ENTITY_ID` и непустое `NAME`. В примере ответа `fields` у `NAME` стоит `isRequired: false`, но в контракте `add` название обязательно. Если указываете `COUNTRY_ID`, выберите страну шаблона родительского реквизита. SDK проверяет, что ID положительный. Сам шаблон SDK не запрашивает.
+For `add`, pass a positive `ENTITY_ID` and a nonempty `NAME`. In the example response of `fields`, `NAME` has `isRequired: false`, but in the `add` contract the name is required. If you specify `COUNTRY_ID`, choose the country of the parent requisite's preset. The SDK checks that the ID is positive. The SDK does not request the preset itself.
 
-Для `update` укажите хотя бы одно изменение. В списке полей этого метода отсутствуют `ENTITY_ID` и `COUNTRY_ID`, поэтому SDK принимает их только при создании.
+For `update`, specify at least one change. The field list of this method includes neither `ENTITY_ID` nor `COUNTRY_ID`, so the SDK accepts them only on creation.
 
-В `extra` можно передать дополнительные поля и явный `null`. SDK передаёт это значение серверу. Эффект зависит от поля, очистка не гарантирована. При совпадении ключей типизированное значение имеет приоритет. SDK проверяет регистр известных кодов, типы и [ограничения длины строк](https://apidocs.bitrix24.ru/api-reference/crm/field-length-limits.html) в символах. `ID`, `ENTITY_TYPE_ID`, даты и авторы создания и изменения доступны только для чтения. Ошибки параметров дают `Error::Params` до HTTP. Неверная форма `result`, несовпадение ID в `get` и конфликт `result` с `error` дают `Error::Protocol`.
+In `extra` you can pass additional fields and an explicit `null`. The SDK sends this value to the server. The effect depends on the field, and clearing is not guaranteed. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The SDK checks the case of known codes, the types and the [string length limits](https://apidocs.bitrix24.com/api-reference/crm/field-length-limits.html) in characters. `ID`, `ENTITY_TYPE_ID`, and the dates and authors of creation and modification are read-only. Parameter errors give `Error::Params` before any HTTP request. An invalid `result` shape, an ID mismatch in `get` and a conflict between `result` and `error` give `Error::Protocol`.
 
-## Повторы
+## Retries
 
-Чтение через `fields`, `get` и `list` использует `CallOptions::idempotent()`. При обрыве связи, тайм-ауте попытки или HTTP 502 без кода API клиент может повторить чтение. После такого сбоя `add`, `update` и `delete` автоматически не повторяются. Проверьте результат через `get` или `list` перед ручным повтором. При явном отказе, например `QUERY_LIMIT_EXCEEDED`, клиент может повторить запись в пределах числа попыток.
+Reads through `fields`, `get` and `list` use `CallOptions::idempotent()`. On a dropped connection, an attempt timeout or HTTP 502 without an API code, the client can retry a read. After such a failure, `add`, `update` and `delete` are not retried automatically. Check the result with `get` or `list` before a manual retry. On an explicit rejection, for example `QUERY_LIMIT_EXCEEDED`, the client can retry a write within the number of attempts.

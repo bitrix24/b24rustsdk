@@ -1,17 +1,17 @@
-# Выбор реквизитов в сделке в REST 3.0
+# Requisite selection in a deal in REST 3.0
 
-Включите Cargo feature `typed`. Для [выбора реквизитов](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html) нужны клиент REST v3 и скоуп `crm`. Для чтения нужно право просмотра сделки, для записи — право её изменения. Во всех четырёх методах `id` — положительный ID сделки.
+Enable the Cargo feature `typed`. [Requisite selection](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html) requires a REST v3 client and the `crm` scope. Reading requires permission to view the deal, writing requires permission to update it. In all four methods, `id` is the positive deal ID.
 
-| Сторона сделки | Прочитать выбор | Заменить выбор | Кому принадлежит реквизит |
+| Party to the deal | Read the selection | Replace the selection | Who owns the requisite |
 | --- | --- | --- | --- |
-| Клиент | [deal_client_get](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-client-requisite-get-rest-v3.html) | [deal_client_set](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-client-requisite-set-rest-v3.html) | Компании или контакту, связанным со сделкой |
-| Моя компания | [deal_company_get](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-my-company-requisite-get-rest-v3.html) | [deal_company_set](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-my-company-requisite-set-rest-v3.html) | Компании-продавцу из `myCompanyId` сделки |
+| Client | [deal_client_get](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-client-requisite-get-rest-v3.html) | [deal_client_set](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-client-requisite-set-rest-v3.html) | The company or contact linked to the deal |
+| My company | [deal_company_get](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-my-company-requisite-get-rest-v3.html) | [deal_company_set](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-my-company-requisite-set-rest-v3.html) | The selling company from the deal's `myCompanyId` |
 
-## Прочитать выбор
+## Read the selection
 
-С `GetParams::new(Id(42))` SDK отправляет `{"id":42}` и получает оба поля. В `select` можно указать только `requisiteId` и `bankRequisiteId`. Если нужен один ID, запросите только его.
+With `GetParams::new(Id(42))`, the SDK sends `{"id":42}` and gets both fields. In `select` you can specify only `requisiteId` and `bankRequisiteId`. If you need one ID, request only that one.
 
-Все четыре метода читают `SelectedRequisites` из `result.item`. Положительные ID в виде чисел и десятичных строк становятся `Some(Id)`. Значение `null` означает, что выбор снят. Оно и незапрошенное поле дают `None`. Различить их можно по исходному объекту `raw`, который сохраняет и дополнительные поля. Не выводите его в журнал.
+All four methods read `SelectedRequisites` from `result.item`. Positive IDs in the form of numbers and decimal strings become `Some(Id)`. The value `null` means that the selection is cleared. Both it and a field that was not requested give `None`. You can tell them apart by the original object `raw`, which also keeps additional fields. Do not log it.
 
 ```rust
 use bitrix24::{Id, unwrap_key};
@@ -30,9 +30,9 @@ assert_eq!(serde_json::to_value(fields)?, json!({"requisiteId":17,"bankRequisite
 # Ok::<(), serde_json::Error>(())
 ```
 
-## Заменить или снять выбор
+## Replace or clear the selection
 
-Оба метода записи заменяют **всю пару**. В объекте `fields` обязателен `requisiteId`. Укажите в `bankRequisiteId` счёт, который относится к выбранному реквизиту. При `None` SDK пропускает ключ, при `Some(Id(0))` отправляет ноль. В обоих случаях сервер снимает выбор счёта. Чтобы снять оба выбора, передайте `SelectionFields::new(Id(0))`.
+Both write methods replace **the whole pair**. In the `fields` object, `requisiteId` is required. In `bankRequisiteId`, specify an account that belongs to the selected requisite. With `None`, the SDK omits the key. With `Some(Id(0))`, it sends zero. In both cases, the server clears the account selection. To clear both selections, pass `SelectionFields::new(Id(0))`.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -57,6 +57,6 @@ async fn clear_seller(client: &Client, deal: Id) -> Result<SelectedRequisites> {
 }
 ```
 
-На REST v1 SDK возвращает `Error::V1Unsupported` до HTTP. Нулевой ID сделки, неизвестное поле в `select` или попытка выбрать счёт при нулевом `requisiteId` дают `Error::Params`. Если в ответе нет запрошенного ключа, ID равен нулю или записанная пара отличается от отправленной с учётом сброса, SDK возвращает `Error::Protocol`.
+On REST v1, the SDK returns `Error::V1Unsupported` before any HTTP request. A zero deal ID, an unknown field in `select` or an attempt to select an account with a zero `requisiteId` gives `Error::Params`. If the response lacks a requested key, an ID is zero, or the written pair differs from the sent one with clearing taken into account, the SDK returns `Error::Protocol`.
 
-После HTTP 502 без кода API клиент повторяет только чтения в пределах настроенного числа попыток. Если исход записи неизвестен, сначала прочитайте текущую пару соответствующим методом `get`.
+After HTTP 502 without an API code, the client retries only reads, within the configured number of attempts. If the outcome of a write is unknown, first read the current pair with the corresponding `get` method.

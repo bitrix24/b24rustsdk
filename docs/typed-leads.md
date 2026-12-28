@@ -1,18 +1,18 @@
-# Лиды CRM в REST 3.0
+# CRM leads in REST 3.0
 
-Включите Cargo feature `typed` и используйте `client.crm()` с адресом вида `/rest/api/…/` и скоупом `crm`. На адресе REST v1 все пять методов возвращают `Error::V1Unsupported` до HTTP. Методы отправляют JSON через POST без суффикса `.json`.
+Enable the `typed` Cargo feature and use `client.crm()` with an endpoint of the form `/rest/api/…/` and the `crm` scope. With a REST v1 endpoint, all five methods return `Error::V1Unsupported` before any HTTP request. The methods send JSON over POST without the `.json` suffix.
 
-| Метод SDK | Метод REST и параметры | Результат в `bitrix24::Result` |
+| SDK method | REST method and parameters | Result in `bitrix24::Result` |
 | --- | --- | --- |
-| `lead_get(&params)` | [crm.lead.get](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-get-rest-v3.html) принимает `id` и необязательный `select` | `Lead` из `result.item` |
-| `lead_list(&params)` | [crm.lead.list](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) принимает необязательные `select`, `filter`, `order`, `pagination` | `Vec<Lead>` из `result.items` |
-| `lead_add(&fields)` | [crm.lead.add](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-add-rest-v3.html) принимает объект `fields` с обязательным `title` | Положительный `Id` из `result.id` |
-| `lead_update(id, &fields)` | [crm.lead.update](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-update-rest-v3.html) принимает `id` и `fields` с изменениями | `bool` из `result.result`, включая `false` |
-| `lead_delete(id)` | [crm.lead.delete](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) принимает `id` | `bool` из `result.result`, включая `false` |
+| `lead_get(&params)` | [crm.lead.get](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-get-rest-v3.html) takes `id` and an optional `select` | `Lead` from `result.item` |
+| `lead_list(&params)` | [crm.lead.list](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) takes optional `select`, `filter`, `order`, `pagination` | `Vec<Lead>` from `result.items` |
+| `lead_add(&fields)` | [crm.lead.add](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-add-rest-v3.html) takes a `fields` object with a required `title` | Positive `Id` from `result.id` |
+| `lead_update(id, &fields)` | [crm.lead.update](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-update-rest-v3.html) takes `id` and `fields` with the changes | `bool` from `result.result`, including `false` |
+| `lead_delete(id)` | [crm.lead.delete](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) takes `id` | `bool` from `result.result`, including `false` |
 
-## Прочитать лид и первую страницу
+## Read a lead and the first page
 
-Без `select` сервер возвращает только `id`. Если задаёте список полей, включите в него `id`, когда он нужен. При чтении SDK проверяет наличие запрошенного идентификатора и совпадение с `id` в `lead_get`. Числовой идентификатор и его десятичная запись в строке читаются как `bitrix24::Id`. В запросе укажите положительный ID.
+Without `select`, the server returns only `id`. If you set a list of fields, include `id` in it when you need it. On reads, the SDK checks that `id` is present if you selected it and, in `lead_get`, that it matches the `id` you passed. A numeric ID and its decimal form in a string are both read as `bitrix24::Id`. Pass a positive ID in the request.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -37,21 +37,21 @@ async fn first_page(client: &Client) -> Result<Vec<Lead>> {
 }
 ```
 
-Один вызов возвращает одну страницу без общего счётчика. Используйте `page` с единицы или `offset` с нуля. Если переданы оба, сервер использует `page`. По умолчанию `limit` равен 50, максимум — 1000. Страница короче действующего лимита завершает обход.
+One call returns one page without a total count. Use `page` starting from one or `offset` starting from zero. If both are passed, the server uses `page`. The default `limit` is 50, and the maximum is 1,000. A page shorter than the effective limit ends the pagination.
 
-У `Lead` пропущенные поля и JSON `null` дают `None`. Значения `false`, ноль и пустые списки сохраняются. При `select: Some(vec![])` строка может прийти как `[]`. Полный JSON записи, включая связанные объекты и пользовательские поля, остаётся в `raw`. Он может содержать персональные данные. Не выводите его в журнал.
+In `Lead`, omitted fields and JSON `null` become `None`. The values `false`, zero and empty lists are preserved. With `select: Some(vec![])`, a row can arrive as `[]`. The full JSON of the record, including related objects and user fields, stays in `raw`. It can contain personal data. Do not log it.
 
-## Найти лиды по части адреса
+## Find leads by part of an address
 
-Поиск по маске доступен с версии 0.1.0. Передайте в `filter` условие с оператором `like` и полем адреса лида, например `address.city`. Регистр букв не учитывается.
+Mask search is available since version 0.1.0. In `filter`, pass a condition with the `like` operator and a lead address field, for example `address.city`. Letter case is ignored.
 
-| Маска | Что найдёт |
+| Mask | What it finds |
 | --- | --- |
-| `Бор%` | «Бор» и «Борисоглебск», но не «Сосновый Бор» |
-| `%бор` | «Бор» и «Сосновый Бор» |
-| `Тест_1` | «ТестА1» и «Тест_1»: `_` заменяет ровно один символ |
-| `Тест\_1` | Только «Тест_1»: `\` отменяет особое значение `%`, `_` и `\` |
-| `%` | Все лиды, в том числе без адреса |
+| `York%` | "York" and "Yorktown", but not "New York" |
+| `%york` | "York" and "New York" |
+| `Test_1` | "TestA1" and "Test_1": `_` stands for exactly one character |
+| `Test\_1` | Only "Test_1": `\` removes the special meaning of `%`, `_` and `\` |
+| `%` | All leads, including those without an address |
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -69,18 +69,18 @@ async fn find_by_city(client: &Client, mask: &str, ids: &[u64]) -> Result<Vec<Id
 }
 ```
 
-- Без `pagination` портал вернёт не больше 50 лидов, даже если подходит больше. С `limit: Some(1000)` одной страницы хватает, потому что во всех списках `in` одного фильтра допустимо до 1000 значений. Более длинный список ID разделите на несколько запросов.
-- Какие поля поддерживают `like`, определяет портал. Этот список может измениться независимо от версии SDK. Проверяйте его в [справочнике фильтра](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) и среди [полей лида](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-lead.html).
-- SDK передаёт маску без изменений. Если портал отклонил запрос, SDK возвращает `Error::Api` с исходным кодом и не повторяет запрос без фильтра. При проверке 23 декабря 2026 года портал ответил HTTP 400 на `like` по `title` с кодом `BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION`, а на пустую маску — с кодом `BITRIX_REST_V3_EXCEPTION_INVALIDFILTEREXCEPTION`.
-- Если текст для маски вводит пользователь, поставьте `\` перед каждым `\`, `%` и `_`, иначе они сработают как часть маски.
-- Вебхуку или приложению нужен скоуп `crm`. В ответ попадают только лиды, которые может читать пользователь, от чьего имени идёт запрос.
-- Если в CRM [выключены лиды](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/lead-mode/index.html), любой метод `crm.lead.*` из этого раздела возвращает HTTP 403 с кодом `BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION`, даже для администратора.
+- Without `pagination`, the portal returns at most 50 leads, even if more match. With `limit: Some(1000)`, one page is enough, because all `in` lists of one filter can hold up to 1,000 values together. Split a longer list of IDs into several requests.
+- The portal determines which fields support `like`. This list can change independently of the SDK version. Check it in the [filter reference](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) and among the [lead fields](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/fields-lead.html).
+- The SDK passes the mask unchanged. If the portal rejects the request, the SDK returns `Error::Api` with the original code and does not retry the request without the filter. In a check on December 23, 2026, the portal answered HTTP 400 to `like` on `title` with the code `BITRIX_REST_V3_EXCEPTION_UNKNOWNFILTEROPERATOREXCEPTION`, and to an empty mask with the code `BITRIX_REST_V3_EXCEPTION_INVALIDFILTEREXCEPTION`.
+- If a user enters the text for the mask, put `\` before each `\`, `%` and `_`. Otherwise they act as part of the mask.
+- The webhook or application needs the `crm` scope. The response includes only the leads that can be read by the user on whose behalf the request is made.
+- If [leads are turned off](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/lead-mode/index.html) in CRM, any `crm.lead.*` method from this section returns HTTP 403 with the code `BITRIX_REST_V3_EXCEPTION_ACCESSDENIEDEXCEPTION`, even for an administrator.
 
-Готовый проект с зависимостью из crates.io лежит в [examples/lead-address-search](https://github.com/bitrix24/b24rustsdk/tree/main/examples/lead-address-search).
+A ready-made project with the dependency from crates.io is in [examples/lead-address-search](https://github.com/bitrix24/b24rustsdk/tree/main/examples/lead-address-search).
 
-## Создать и изменить лид
+## Create and update a lead
 
-В [справочнике полей лида](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-lead.html) перечислены доступные для записи поля. Для стадии используйте `stageId`, для группы стадии при чтении — `stageSemanticId`. Поля `closed` и `taxValue` недоступны в `get` и `list`. Поле `companyTitle` задаёт текст в карточке, а `companyId` связывает лид с компанией CRM.
+The [lead field reference](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/fields-lead.html) lists the writable fields. Use `stageId` for the stage and, when reading, `stageSemanticId` for the stage group. The `closed` and `taxValue` fields are not available in `get` and `list`. The `companyTitle` field sets the text in the lead card, and `companyId` links the lead to a CRM company.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -95,7 +95,7 @@ async fn create(client: &Client) -> Result<Id> {
             value: "example@example.invalid".into(),
         }]),
         utm: Some(UtmInput { source: Some("example".into()), ..Default::default() }),
-        ..LeadFields::new("Заявка с сайта")
+        ..LeadFields::new("Website inquiry")
     };
     client.crm().lead_add(&fields).await
 }
@@ -109,6 +109,6 @@ async fn clear_email(client: &Client, id: Id) -> Result<bool> {
 }
 ```
 
-- Для создания SDK требует непустое название до 255 символов. При обновлении пустой `title` может вернуть `true` без изменения названия. Сумма `opportunity` должна быть конечной и неотрицательной. Для ручного ввода суммы задайте `is_manual_opportunity: Some(true)`.
-- `None` пропускает поле. Переданный список `contactsId`, `phone`, `email`, `web` или `im` заменяет текущие значения. Пустой список очищает их. Для пользовательских полей и явного JSON `null` у полей, допускающих его, используйте `LeadFields::extra`. При совпадении ключа приоритет имеет типизированное значение.
-- Чтения используют `CallOptions::idempotent()`. Запись не повторяется при обрыве соединения, тайм-ауте или HTTP 5xx без кода REST. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах лимита попыток. При неоднозначном результате проверьте состояние лида перед ручным повтором.
+- On creation, the SDK requires a non-empty title of up to 255 characters. On update, an empty `title` can return `true` without changing the title. The `opportunity` amount must be finite and nonnegative. To enter the amount manually, set `is_manual_opportunity: Some(true)`.
+- `None` omits the field. A supplied `contactsId`, `phone`, `email`, `web` or `im` list replaces the current values. An empty list clears them. For user fields and for an explicit JSON `null` in fields that allow it, use `LeadFields::extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence.
+- Reads use `CallOptions::idempotent()`. A write is not retried after a dropped connection, a timeout or HTTP 5xx without a REST code. An explicit `QUERY_LIMIT_EXCEEDED` rejection can be retried within the attempt limit. If the outcome is ambiguous, check the state of the lead before you retry manually.

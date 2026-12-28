@@ -1,18 +1,18 @@
-# Адрес лида и выгрузка адресов CRM в REST 3.0
+# Lead address and CRM address export in REST 3.0
 
-Для [работы с адресами](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/index.html) включите Cargo feature `typed` и используйте клиент REST v3 со скоупом `crm`. Примеры выполняются на локальном HTTP-сервере с синтетическими данными.
+To [work with addresses](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/index.html), enable the `typed` Cargo feature and use a REST v3 client with the `crm` scope. The examples run against a local HTTP server with synthetic data.
 
-## Как изменить, проверить или удалить адрес лида
+## How to change, check or delete a lead address
 
-У лида один адрес. В параметре `id` всех трёх методов передавайте **ID лида**. Для чтения нужны права на просмотр лида, для записи и удаления — на изменение.
+A lead has one address. In the `id` parameter of all three methods, pass the **lead ID**. Reading requires permission to view the lead, and writing and deleting require permission to edit it.
 
-| Вызов через `client.crm().lead_addresses()` | Что передаёт SDK | Что возвращает |
+| Call through `client.crm().lead_addresses()` | What the SDK sends | What it returns |
 | --- | --- | --- |
-| [`set(lead_id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-lead-address-set-rest-v3.html) | `id` и непустой объект `fields` | `bool` из `result.result` |
-| [`get(lead_id)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-get-rest-v3.html) | `id` | `LeadAddress` из `result.item` |
-| [`delete(lead_id)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-delete-rest-v3.html) | `id` | `bool` из `result.result` |
+| [`set(lead_id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-lead-address-set-rest-v3.html) | `id` and a non-empty `fields` object | `bool` from `result.result` |
+| [`get(lead_id)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-get-rest-v3.html) | `id` | `LeadAddress` from `result.item` |
+| [`delete(lead_id)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-delete-rest-v3.html) | `id` | `bool` from `result.result` |
 
-`set` создаёт адрес или меняет только переданные поля. Укажите хотя бы одно из восьми строковых полей. Для очистки передайте пустую строку. Например, этот вызов задаст город и индекс, очистит номер офиса и сохранит остальные данные.
+`set` creates the address or changes only the supplied fields. Specify at least one of the eight string fields. To clear a field, pass an empty string. For example, this call sets the city and postal code, clears the office number and keeps the rest of the data.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -24,10 +24,10 @@ use bitrix24::typed::crm::lead_addresses::LeadAddressFields;
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/api/1/test/", server.uri())).allow_http_loopback()
 #     .no_proxy().build()?;
-# let item = json!({"address1":"","address2":"","city":"Примерск","postalCode":"00123",
+# let item = json!({"address1":"","address2":"","city":"Exampleville","postalCode":"00123",
 #     "region":"","province":"","country":"","countryCode":""});
 # for (method, body, result) in [
-#     ("set", json!({"id":42,"fields":{"city":"Примерск","postalCode":"00123","address2":""}}), json!({"result":true})),
+#     ("set", json!({"id":42,"fields":{"city":"Exampleville","postalCode":"00123","address2":""}}), json!({"result":true})),
 #     ("get", json!({"id":42}), json!({"item":item})),
 #     ("delete", json!({"id":42}), json!({"result":true})),
 # ] {
@@ -39,7 +39,7 @@ use bitrix24::typed::crm::lead_addresses::LeadAddressFields;
 let addresses = client.crm().lead_addresses();
 let lead_id = Id(42);
 let fields = LeadAddressFields {
-    city: Some("Примерск".into()),
+    city: Some("Exampleville".into()),
     postal_code: Some("00123".into()),
     address2: Some(String::new()),
     ..Default::default()
@@ -49,24 +49,24 @@ assert!(saved);
 let address = addresses.get(lead_id).await?;
 assert_eq!(address.postal_code.as_deref(), Some("00123"));
 assert_eq!(address.address2.as_deref(), Some(""));
-// Если нужно удалить весь адрес, сам лид останется.
+// If you need to delete the entire address, the lead itself remains.
 let deleted = addresses.delete(lead_id).await?;
 assert!(deleted);
 # Ok(())
 # }
 ```
 
-`get` возвращает все восемь полей — `address1`, `address2`, `city`, `postalCode`, `region`, `province`, `country` и `countryCode`. Даже у незаполненного адреса каждое поле содержит строку `""`. Пропущенное поле или `null` означает ошибку протокола. Отдельных `id`, `typeId` и `requisiteId` у адреса лида в этом ответе нет.
+`get` returns all eight fields: `address1`, `address2`, `city`, `postalCode`, `region`, `province`, `country` and `countryCode`. Even in an unset address, each field contains the string `""`. An omitted field or `null` is a protocol error. A lead address has no separate `id`, `typeId` or `requisiteId` in this response.
 
-Для совместимости с новыми полями SDK передаёт ключи из `extra` вместе с хотя бы одним известным полем адреса. При совпадении ключей приоритет у типизированного значения. Поддержку дополнительных ключей определяет портал. Если поле неизвестно `AddressDto`, [метод записи](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-lead-address-set-rest-v3.html) вернёт HTTP 400. SDK сохранит код `BITRIX_REST_V3_EXCEPTION_UNKNOWNDTOPROPERTYEXCEPTION` в `Error::Api`.
+For compatibility with new fields, the SDK passes keys from `extra` together with at least one known address field. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The portal determines which additional keys are supported. If `AddressDto` does not know the field, the [write method](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-lead-address-set-rest-v3.html) returns HTTP 400. The SDK keeps the code `BITRIX_REST_V3_EXCEPTION_UNKNOWNDTOPROPERTYEXCEPTION` in `Error::Api`.
 
-Указывайте `countryCode` вместе с соответствующим названием страны в `country` на языке портала. При несовпадении портал может сохранить адрес без кода страны.
+Specify `countryCode` together with the matching country name in `country`, in the portal language. If they do not match, the portal can save the address without the country code.
 
-## Как выгрузить адреса нескольких владельцев
+## How to export addresses of several owners
 
-[`crm.address.list`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-address-list-rest-v3.html) требует прав **администратора Битрикс24**. Прав администратора CRM недостаточно. Метод возвращает одну страницу из `result.items`. Без `select` сервер присылает только `id` адреса. Чтобы найти владельца, выбирайте оба поля — `ownerTypeId` и `ownerId`. У лида тип равен 1, у контакта 3, у компании 4. Номера владельцев разных типов могут совпадать.
+[`crm.address.list`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-address-list-rest-v3.html) requires **Bitrix24 administrator** permissions. CRM administrator permissions are not enough. The method returns one page from `result.items`. Without `select`, the server sends only the address `id`. To find the owner, select both fields, `ownerTypeId` and `ownerId`. The type is 1 for a lead, 3 for a contact and 4 for a company. Owners of different types can have the same ID.
 
-В примере выберем адреса лидов после адреса 100. Для следующего запроса подставьте последний полученный `id` в условие `>`. При смене типа адреса его ID меняется, поэтому во время выгрузки возможны пропуски или повторы.
+The example selects lead addresses after address 100. For the next request, put the last received `id` into the `>` condition. When the type of an address changes, its ID changes too, so rows can be skipped or repeated during the export.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -101,12 +101,12 @@ assert_eq!(page[0].city.as_deref(), Some(""));
 # }
 ```
 
-- В `select` доступны восемь строковых полей адреса и пять идентификаторов — `id`, `typeId`, `ownerTypeId`, `ownerId`, `requisiteId`. У лида `requisiteId` равен нулю. В [примере ответа для контактов](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-address-list-rest-v3.html) он тоже равен нулю. Определяйте тип владельца по `ownerTypeId`. Поля вне выборки остаются `None`, если сервер их пропустил. SDK учитывает точные условия и списки `in` при проверке вложенных групп. Для каждого скрытого поля он проверяет допустимые значения отдельно. В результат эти значения не подставляются.
-- В [фильтрах REST 3.0](https://apidocs.bitrix24.ru/api-reference/rest-v3.html) используйте `id`, `typeId`, `ownerTypeId` и `ownerId`. Сравнения принимают число, `in` — непустой массив чисел, `between` — две границы. Поддерживаются вложенные группы `conditions` с логикой `and` или `or`. Сортировка доступна только по `id` в направлении `asc` или `desc`.
-- Для `pagination` укажите положительный `limit` (по умолчанию 50), номер `page` от 1 или смещение `offset` от 0. Если переданы оба, сервер использует `page`. Пустой массив `items` даёт пустой `Vec`. Ошибка доступа сохраняется как `Error::Api`.
+- `select` accepts the eight string address fields and five identifiers: `id`, `typeId`, `ownerTypeId`, `ownerId`, `requisiteId`. For a lead, `requisiteId` is zero. In the [example response for contacts](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-address-list-rest-v3.html) it is also zero. Determine the owner type by `ownerTypeId`. Fields outside the selection stay `None` if the server omitted them. The SDK takes exact conditions and `in` lists into account when it checks nested groups. For each hidden field, it checks the allowed values separately. These values are not filled into the result.
+- In [REST 3.0 filters](https://apidocs.bitrix24.com/api-reference/rest-v3.html), use `id`, `typeId`, `ownerTypeId` and `ownerId`. Comparisons take a number, `in` takes a non-empty array of numbers, `between` takes two bounds. Nested `conditions` groups with `and` or `or` logic are supported. Sorting is available only by `id`, in the `asc` or `desc` direction.
+- For `pagination`, specify a positive `limit` (50 by default), a `page` number from 1 or an `offset` from 0. If both are passed, the server uses `page`. An empty `items` array gives an empty `Vec`. An access error is kept as `Error::Api`.
 
-## Как обрабатывать ошибки
+## How to handle errors
 
-Клиент REST v1 вернёт `Error::V1Unsupported`. Нулевой ID лида, неверные поля или параметры выборки дают `Error::Params` до HTTP. Неверная обёртка ответа, отсутствие выбранного поля или противоречие идентификаторов приводят к `Error::Protocol` для всего вызова. Оригинал каждой записи с дополнительными полями доступен в `raw`. Не записывайте его в журнал. Формат `Debug` скрывает значения.
+A REST v1 client returns `Error::V1Unsupported`. A zero lead ID, invalid fields or invalid selection parameters give `Error::Params` before any HTTP request. An invalid response wrapper, a missing selected field or conflicting identifiers lead to `Error::Protocol` for the whole call. The original of each record, with its additional fields, is available in `raw`. Do not log it. The `Debug` format hides the values.
 
-Проверяйте результат записи и удаления — SDK сохраняет явный `false`. При неоднозначном сбое, например HTTP 502, автоматически повторяться могут только чтения. Для `set` и `delete` действует обычная политика записи. Прежде чем отправлять такую операцию повторно, сверьте состояние через `get`.
+Check the result of a write and of a deletion: the SDK preserves an explicit `false`. After an ambiguous failure, for example HTTP 502, only reads can be retried automatically. `set` and `delete` follow the regular write policy. Before you send such an operation again, check the state with `get`.

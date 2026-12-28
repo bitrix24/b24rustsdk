@@ -1,24 +1,24 @@
-# Адреса компании и контакта в REST 3.0
+# Company and contact addresses in REST 3.0
 
-Включите Cargo feature `typed`, используйте клиент REST v3 с путём `/rest/api/…/` и скоупом `crm`. Для чтения нужны права просмотра компании или контакта, для записи — права изменения. `client.crm().addresses(owner)` выбирает тип владельца. Для `Owner::Company` SDK вызывает `crm.company.address.*` и использует поле `companyId`, для `Owner::Contact` — `crm.contact.address.*` и `contactId`.
+Enable the `typed` Cargo feature and use a REST v3 client with a `/rest/api/…/` path and the `crm` scope. Reading requires permission to view the company or contact, and writing requires permission to edit it. `client.crm().addresses(owner)` selects the owner type. For `Owner::Company`, the SDK calls `crm.company.address.*` and uses the `companyId` field. For `Owner::Contact`, it calls `crm.contact.address.*` and uses `contactId`.
 
-[У адреса есть собственный ID](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/index.html). Например, у компании 17 адрес 42 может храниться в реквизите 83. Для изменения этого адреса передайте `Id(42)`. При добавлении CRM сама выбирает или создаёт реквизит. Если нужно указать конкретный реквизит, используйте [методы адресов реквизита](typed-requisite-addresses.md) с ключом из `requisiteId` и `typeId`.
+[An address has its own ID](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/index.html). For example, address 42 of company 17 can be stored in requisite 83. To change this address, pass `Id(42)`. On adding, CRM itself selects or creates the requisite. If you need to specify a particular requisite, use the [requisite address methods](typed-requisite-addresses.md) with a key made of `requisiteId` and `typeId`.
 
-| Вызов SDK и контракт REST | Тело POST в JSON | Результат |
+| SDK call and REST contract | POST body in JSON | Result |
 | --- | --- | --- |
-| [`get(id)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-get-rest-v3.html) | `id` адреса | `Address` из `result.item` |
-| [`list(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-list-rest-v3.html) | `filter` по владельцу, дополнительно по типу. Необязательные `order` и `pagination` | Одна страница `Vec<Address>` из `result.items` |
-| [`add(owner_id, type_id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-add-rest-v3.html) | Внутри `fields` передаются ID владельца, `typeId` и данные адреса | Положительный `Id` адреса из `result.id` |
-| [`update(id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-update-rest-v3.html) | `id` адреса и `fields` с изменениями | `bool` из `result.result`, включая `false` |
-| [`delete(id)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/addresses/crm-entity-address-delete-rest-v3.html) | `id` адреса. Реквизит сохраняется | `bool` из `result.result`, включая `false` |
+| [`get(id)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-get-rest-v3.html) | `id` of the address | `Address` from `result.item` |
+| [`list(&params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-list-rest-v3.html) | `filter` by owner and, optionally, by type. Optional `order` and `pagination` | One page of `Vec<Address>` from `result.items` |
+| [`add(owner_id, type_id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-add-rest-v3.html) | The owner ID, `typeId` and the address data are passed inside `fields` | Positive `Id` of the address from `result.id` |
+| [`update(id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-update-rest-v3.html) | `id` of the address and `fields` with the changes | `bool` from `result.result`, including `false` |
+| [`delete(id)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/addresses/crm-entity-address-delete-rest-v3.html) | `id` of the address. The requisite is kept | `bool` from `result.result`, including `false` |
 
-## Найти юридический адрес компании
+## Find the legal address of a company
 
-`ListParams::new(Id(17))` задаёт фильтр `[["companyId","=",17]]` для компании. Условие по `type_id` добавляется через И. Сервис охватывает все реквизиты одного владельца. Фильтр поддерживает только равенство. Для сортировки укажите `id` и `typeId` в порядке приоритета или одно из этих полей. SDK отправляет направления `asc` и `desc`.
+`ListParams::new(Id(17))` sets the filter `[["companyId","=",17]]` for a company. The `type_id` condition is added with AND. The service covers all requisites of one owner. The filter supports only equality. For sorting, specify `id` and `typeId` in priority order, or one of these fields. The SDK sends the directions `asc` and `desc`.
 
-По умолчанию сервер возвращает до 50 адресов. Укажите положительный `limit` и выбирайте страницу через `page` от 1 или смещение `offset` от 0. По [правилам REST 3.0](https://apidocs.bitrix24.ru/api-reference/rest-v3.html) при переданном `page` сервер игнорирует `offset`. Пустой массив `items` даёт пустой вектор. Отсутствие массива или неполная строка вызывает `Error::Protocol`. Ошибка доступа или поиска владельца остаётся ошибкой API.
+By default, the server returns up to 50 addresses. Specify a positive `limit` and select the page with `page` from 1 or an `offset` from 0. According to the [REST 3.0 rules](https://apidocs.bitrix24.com/api-reference/rest-v3.html), if `page` is passed, the server ignores `offset`. An empty `items` array gives an empty vector. A missing array or an incomplete row causes `Error::Protocol`. An access error or an owner lookup error remains an API error.
 
-Оба примера выполняются на локальном HTTP-сервере с синтетическими данными.
+Both examples run against a local HTTP server with synthetic data.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -31,7 +31,7 @@ use bitrix24::typed::restv3::{Order, Pagination, Sort};
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/api/1/test/", server.uri())).allow_http_loopback()
 #     .no_proxy().build()?;
-# let row = json!({"id":42,"companyId":17,"typeId":6,"requisiteId":83,"city":"Пример",
+# let row = json!({"id":42,"companyId":17,"typeId":6,"requisiteId":83,"city":"Example",
 #     "address1":"","address2":"","postalCode":"00123","region":"","province":"","country":"","countryCode":""});
 # for (method, result) in [("list", json!({"items":[row]})), ("get", json!({"item":row}))] {
 #     Mock::given(path(format!("/rest/api/1/test/crm.company.address.{method}")))
@@ -56,11 +56,11 @@ if let Some(first) = rows.first() {
 # }
 ```
 
-Оба метода всегда возвращают все поля, поэтому SDK не отправляет `select`. Пустые строки сохраняются. SDK читает числовые ID и десятичные строки, сверяет тип владельца с маршрутом, ID адреса с запросом и строки страницы с фильтром. В каждой записи должно быть ровно одно поле владельца. В `owner` доступен его тип, в `owner_id` — идентификатор. В `extra` доступны дополнительные поля, в `raw` — исходный JSON адреса. Не записывайте их в журнал.
+Both methods always return all fields, so the SDK does not send `select`. Empty strings are preserved. The SDK reads numeric IDs and decimal strings, and checks the owner type against the route, the address ID against the request and the page rows against the filter. Each record must have exactly one owner field. `owner` gives its type, and `owner_id` gives the identifier. `extra` contains the additional fields, and `raw` contains the original address JSON. Do not log them.
 
-## Добавить, изменить и удалить адрес контакта
+## Add, change and delete a contact address
 
-У владельца может быть один адрес каждого типа. Для создания и фильтра SDK принимает `1` (фактический), `4` (регистрация), `6` (юридический), `9` (бенефициар) и `11` (доставка). При создании заполните хотя бы одно из полей `address1`, `address2`, `city`, `postalCode`, `region`, `province`, `country`. Если указываете `countryCode`, CRM сверяет его с названием страны на языке портала.
+An owner can have one address of each type. For creation and for the filter, the SDK accepts `1` (actual), `4` (registration), `6` (legal), `9` (beneficiary) and `11` (delivery). On creation, fill in at least one of the fields `address1`, `address2`, `city`, `postalCode`, `region`, `province`, `country`. If you specify `countryCode`, CRM checks it against the country name in the portal language.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -80,8 +80,8 @@ use bitrix24::typed::crm::{owner_addresses::AddressFields, requisites::Owner};
 # }
 let api = client.crm().addresses(Owner::Contact);
 let fields = AddressFields {
-    city: Some("Пример".into()),
-    address2: Some("Офис 5".into()),
+    city: Some("Example".into()),
+    address2: Some("Office 5".into()),
     ..Default::default()
 };
 let id = api.add(Id(23), Id(11), &fields).await?;
@@ -94,6 +94,6 @@ assert!(deleted);
 # }
 ```
 
-При обновлении `None` пропускает поле, а пустая строка очищает его. Пустой объект `fields` допустим и ничего не меняет. Владелец и тип задаются только при создании. Поля `id` и `requisiteId` доступны только для чтения. Дополнительные поля можно передать через `extra`. При совпадении ключей приоритет имеет типизированное значение.
+On update, `None` omits the field, and an empty string clears it. An empty `fields` object is allowed and changes nothing. The owner and the type are set only on creation. The `id` and `requisiteId` fields are read-only. You can pass additional fields through `extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence.
 
-SDK проверяет версию и параметры до HTTP. На REST v1 возвращается `Error::V1Unsupported`, при некорректном вводе — `Error::Params`. Только `get` и `list` используют `CallOptions::idempotent()`. После потери ответа или HTTP 5xx без кода API запись автоматически не повторяется. Перед ручным повтором сверьте результат через `get` или `list`.
+The SDK checks the version and the parameters before any HTTP request. On REST v1, it returns `Error::V1Unsupported`. On invalid input, it returns `Error::Params`. Only `get` and `list` use `CallOptions::idempotent()`. After a lost response or HTTP 5xx without an API code, a write is not retried automatically. Before you retry manually, check the result with `get` or `list`.

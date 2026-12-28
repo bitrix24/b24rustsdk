@@ -1,19 +1,19 @@
-# Воронки CRM в REST v1
+# CRM categories (pipelines) in REST v1
 
-Включите Cargo feature `typed` и используйте `client.categories()` с клиентом REST v1 и скоупом `crm`. На адресе REST v3 все шесть методов возвращают `Error::V3Unsupported` до отправки HTTP-запроса. Битрикс24 [остановил развитие методов воронок v1](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/index.html). Для новых интеграций проверьте доступность нужного типа объекта в REST 3.0. Группа `categories()` предназначена для совместимости с v1.
+Enable the `typed` Cargo feature and use `client.categories()` with a REST v1 client and the `crm` scope. With a REST v3 endpoint, all six methods return `Error::V3Unsupported` before sending an HTTP request. Bitrix24 has [stopped developing the v1 category methods](https://apidocs.bitrix24.com/api-reference/crm/universal/category/index.html). For new integrations, check whether the object type you need is available in REST 3.0. The `categories()` group is intended for compatibility with v1.
 
-Типы доступны в `bitrix24::typed::categories`. Используйте тот же `EntityTypeId`, что и в `client.items()`. Он определяет тип объекта CRM. Отдельный `bitrix24::Id` определяет воронку внутри этого типа.
+The types are available in `bitrix24::typed::categories`. Use the same `EntityTypeId` as in `client.items()`. It determines the CRM object type. A separate `bitrix24::Id` determines the category within that type.
 
-| Вызов | Метод и параметры JSON | Значение в `bitrix24::Result` |
+| Call | Method and JSON parameters | Value in `bitrix24::Result` |
 | --- | --- | --- |
-| `list(&ListParams)` | [crm.category.list](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-list.html) принимает `entityTypeId`, необязательные `filter.code` и `isCategoryMenu` | `ListResult` с `categories: Vec<Category>` из `result.categories` и верхнеуровневым `total` |
-| `get(&GetParams)` | [crm.category.get](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-get.html) принимает `entityTypeId` и `id` | `Category` из `result.category` |
-| `fields(kind)` | [crm.category.fields](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-fields.html) принимает `entityTypeId` | `Fields` из `result.fields`, словарь описаний `Field` по имени |
-| `add(kind, &fields)` | [crm.category.add](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-add.html) требует `entityTypeId` и `fields` с названием `name` | Созданная `Category` из `result.category` |
-| `update(kind, id, &fields)` | [crm.category.update](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-update.html) принимает `entityTypeId`, `id` и `fields` | Обновлённая `Category` из `result.category` |
-| `delete(kind, id)` | [crm.category.delete](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-delete.html) принимает `entityTypeId` и `id` | `()` только при явном `"result": null` |
+| `list(&ListParams)` | [crm.category.list](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-list.html) takes `entityTypeId`, optional `filter.code` and `isCategoryMenu` | `ListResult` with `categories: Vec<Category>` from `result.categories` and the top-level `total` |
+| `get(&GetParams)` | [crm.category.get](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-get.html) takes `entityTypeId` and `id` | `Category` from `result.category` |
+| `fields(kind)` | [crm.category.fields](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-fields.html) takes `entityTypeId` | `Fields` from `result.fields`, a map of `Field` descriptions by name |
+| `add(kind, &fields)` | [crm.category.add](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-add.html) requires `entityTypeId` and `fields` with the name in `name` | The created `Category` from `result.category` |
+| `update(kind, id, &fields)` | [crm.category.update](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-update.html) takes `entityTypeId`, `id` and `fields` | The updated `Category` from `result.category` |
+| `delete(kind, id)` | [crm.category.delete](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-delete.html) takes `entityTypeId` and `id` | `()` only for an explicit `"result": null` |
 
-## Получить воронки
+## Get categories
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -31,12 +31,12 @@ async fn menu(client: &Client, kind: EntityTypeId) -> Result<ListResult> {
 }
 ```
 
-- Список содержит все доступные пользователю воронки без постраничной навигации. Для точного поиска по коду задайте `filter: Some(Filter::new("CATALOG_CONTRACTOR_CONTACT"))` у `ListParams` для `EntityTypeId::CONTACT`. В режиме меню доступен счётчик `counter`.
-- Пустой массив `categories` даёт пустой вектор. Отсутствующий `total` даёт `None`, ноль даёт `Some(0)`. SDK принимает идентификаторы и `total` как числа и десятичные строки.
-- В `Category` и `Field` отсутствующие поля и JSON `null` дают `None`. В ответе `isDefault` и `isSystem` используют строки `Y` и `N`, в SDK это `YesNo`. Описания полей содержат логические признаки, например `is_read_only: Some(false)`. Исходный JSON записи с дополнительными полями остаётся в `raw`. Не выводите его в журнал.
-- Общая воронка сделок, контактов и компаний имеет ID `0`. Для `get` и `update` ID в ответе должен совпасть с запрошенным. Для `add` SDK требует положительный ID. Если ответ содержит `entityTypeId`, SDK проверяет его совпадение с запросом.
+- The list contains all categories available to the user, without pagination. For an exact search by code, set `filter: Some(Filter::new("CATALOG_CONTRACTOR_CONTACT"))` in `ListParams` for `EntityTypeId::CONTACT`. The `counter` value is available in menu mode.
+- An empty `categories` array gives an empty vector. An absent `total` gives `None`, zero gives `Some(0)`. The SDK accepts identifiers and `total` as numbers and decimal strings.
+- In `Category` and `Field`, absent fields and JSON `null` become `None`. In the response, `isDefault` and `isSystem` use the strings `Y` and `N`. In the SDK, this is `YesNo`. Field descriptions contain boolean flags, for example `is_read_only: Some(false)`. The original JSON of the record with additional fields stays in `raw`. Do not log it.
+- The general category of deals, contacts and companies has the ID `0`. For `get` and `update`, the ID in the response must match the requested one. For `add`, the SDK requires a positive ID. If the response contains `entityTypeId`, the SDK checks that it matches the request.
 
-## Создать или изменить воронку
+## Create or change a category
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -46,7 +46,7 @@ async fn create(client: &Client, kind: EntityTypeId) -> Result<Category> {
     client.categories().add(kind, &CategoryFields {
         sort: Some(100),
         is_default: Some(false),
-        ..CategoryFields::new("Поставка")
+        ..CategoryFields::new("Delivery")
     }).await
 }
 
@@ -58,17 +58,17 @@ async fn move_to_top(client: &Client, kind: EntityTypeId, id: Id) -> Result<Cate
 }
 ```
 
-При создании SDK проверяет, что название содержит непробельный символ и не превышает 255 символов. Параметры `None` пропускаются, явные `false`, ноль и пустые строки передаются. Для дополнительных значений и явного JSON `null` используйте `extra`. При совпадении ключа приоритет у типизированного значения.
+On creation, the SDK checks that the name contains a non-whitespace character and does not exceed 255 characters. `None` parameters are omitted. Explicit `false`, zero and empty strings are passed. For additional values and an explicit JSON `null`, use `extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence.
 
-Для записи нужны права на управление воронками. Проверьте доступность полей через `fields(kind)`. В сделках менять `isDefault` нельзя. У дополнительных воронок сделок доступны `originId` и `originatorId`. В смарт-процессе назначение новой воронки по умолчанию снимает этот признак с прежней.
+Writing requires permission to manage categories. Check field availability with `fields(kind)`. In deals, `isDefault` cannot be changed. Additional deal categories have `originId` and `originatorId`. In a smart process, assigning a new default category removes this flag from the previous one.
 
-## Ограничения удаления
+## Deletion restrictions
 
-Метод [crm.category.delete](https://apidocs.bitrix24.ru/api-reference/crm/universal/category/crm-category-delete.html) запрещает удалять системные воронки и воронки, в которых есть элементы.
+The [crm.category.delete](https://apidocs.bitrix24.com/api-reference/crm/universal/category/crm-category-delete.html) method does not allow deleting system categories or categories that contain items.
 
-- В сделках общую воронку по умолчанию (`Id(0)`) нельзя удалить, даже если она пуста.
-- В смарт-процессе нельзя удалить воронку по умолчанию, пока в этом смарт-процессе есть хотя бы один элемент. Это ограничение действует, даже если все элементы находятся в других воронках.
+- In deals, the general default category (`Id(0)`) cannot be deleted, even if it is empty.
+- In a smart process, the default category cannot be deleted while this smart process has at least one item. This restriction applies even if all items are in other categories.
 
-## Повторы
+## Retries
 
-Чтения `list`, `get`, `fields` используют `CallOptions::idempotent()`. Записи используют стандартную политику клиента. После обрыва связи или HTTP 5xx без кода ошибки клиент повторяет только чтения. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах лимита попыток. Перед ручным повтором записи проверьте состояние воронки.
+The reads `list`, `get`, `fields` use `CallOptions::idempotent()`. Writes use the client's standard policy. After a dropped connection or HTTP 5xx without an error code, the client retries only reads. An explicit `QUERY_LIMIT_EXCEEDED` rejection can be retried within the attempt limit. Before you retry a write manually, check the state of the category.

@@ -1,114 +1,114 @@
-# Bitrix24 Rust SDK 0.1. Архитектура
+# Bitrix24 Rust SDK 0.1. Architecture
 
-[Каталог методов](typed-0.1.md) · [Проверки](../CONTRIBUTING.md)
+[Method catalog](typed-0.1.md) · [Checks](../CONTRIBUTING.md)
 
-**Цель версии 0.1.0** — дать разработчику серверной интеграции один асинхронный клиент для вебхука и приложения. Первый сценарий выгружает стабильную выборку CRM без пропусков и сохраняет результаты частично выполненного пакета. Второй устанавливает приложение, проверяет входящие события и переживает смену пары OAuth-токенов.
+**The goal of version 0.1.0** is to give developers of server integrations one asynchronous client for webhooks and applications. The first scenario exports a stable CRM selection without gaps and keeps the results of a partially executed batch. The second installs an application, verifies incoming events and survives the rotation of an OAuth token pair.
 
-См. [экспорты крейта](../src/lib.rs), [сценарии проверки вебхука](acceptance.md) и [приёмку приложения](app-acceptance.md).
+See the [crate exports](../src/lib.rs), the [webhook check scenarios](acceptance.md) and the [application acceptance](app-acceptance.md).
 
-Сервисы десятой волны работают с валютами, локализациями и товарными позициями через REST v1. Базовая валюта относится ко всему порталу. Для проверки изменений используйте отдельный стенд. Перед полной заменой товарных позиций сверьте владельца и текущий список. Контракты приведены в [каталоге](typed-0.1.md).
+The tenth wave of services works with currencies, localizations and product rows through REST v1. The base currency applies to the whole portal. Use a separate test environment to check changes. Before a full replacement of product rows, check the owner and the current list. The contracts are in the [catalog](typed-0.1.md).
 
-## 1. Границы первой версии
+## 1. Scope of the first version
 
-| Возможность | Вебхук v1 | Приложение OAuth v1 | Вебхук или OAuth v3 |
+| Capability | Webhook v1 | OAuth v1 application | Webhook or OAuth v3 |
 | --- | --- | --- | --- |
-| Одиночный JSON-вызов, декодирование результата и ошибок | Да | Да | Да |
-| Именованные команды, ссылки, частичные ошибки, разбиение batch | Да | Да | Отказ до запроса |
-| [`pages`, `pages_with_cursor`, `take_with_page_limit`, `scan`](pager-batch.md) | Да | Да | Одна страница через `ListParams` или `call` |
-| Файлы multipart с ограничением размера | Да | Да | Отказ до запроса |
-| [Типизированные методы](typed-0.1.md) | Пользователи, подразделения, CRM | Те же группы и подписки на события приложения с `oauth` | CRM и задачи |
-| Установка, открытие приложения, обновление, удаление | — | Да | — |
+| Single JSON call, decoding of the result and errors | Yes | Yes | Yes |
+| Named commands, references, partial errors, batch splitting | Yes | Yes | Rejected before the request |
+| [`pages`, `pages_with_cursor`, `take_with_page_limit`, `scan`](pager-batch.md) | Yes | Yes | One page through `ListParams` or `call` |
+| Multipart files with a size limit | Yes | Yes | Rejected before the request |
+| [Typed methods](typed-0.1.md) | Users, departments, CRM | The same groups and application event subscriptions with `oauth` | CRM and tasks |
+| Application install, opening, update, uninstall | — | Yes | — |
 
-Для v3 гарантируем одиночные методы с объектом параметров. Для списков v3 применяется собственная пагинация. Официальная документация показывает batch v3 с массивом в корне запроса, а локальный тест Go `TestV3BatchThroughCall` использует объект именованных команд. [В RU оба формата сохранили порядок на чтении](batch-v3-probe.md#ru). На ошибочном запросе портал не вернул отдельных результатов. В 0.1 отклоняем v3 batch также через `call("batch", …)`. [OAuth v3](oauth-v3.md) прошёл локальные проверки и [живое чтение в RU](acceptance.md#oauth-v3-ru). В Global 20 декабря 2026 года через OAuth прошли чтение и пакет v3. Автоматический обход страниц v3 и `Idempotency-Key` отложены до отдельной приёмки. Признак безопасности повтора в SDK не создаёт ключ идемпотентности на сервере. Основание — [обзор REST 3.0](https://apidocs.bitrix24.ru/api-reference/rest-v3.html).
+For v3, the SDK guarantees single methods with a parameter object. v3 lists use their own pagination. The official documentation shows a v3 batch with an array at the root of the request, while the local Go test `TestV3BatchThroughCall` uses an object of named commands. [In RU, both formats kept the order for reads](batch-v3-probe.md#ru). For a failing request, the portal returned no separate results. In 0.1, a v3 batch is also rejected through `call("batch", …)`. [OAuth v3](oauth-v3.md) passed local checks and a [live read in RU](acceptance.md#oauth-v3-ru). In Global, a read and a v3 batch succeeded over OAuth on December 20, 2026. Automatic v3 pagination and `Idempotency-Key` are deferred until separate acceptance testing. The retry-safety flag in the SDK does not create an idempotency key on the server. Source: [REST 3.0 overview](https://apidocs.bitrix24.com/api-reference/rest-v3.html).
 
-**Что отложено.** Синхронный фасад, WASM, генерация каталога методов, готовые хранилища токенов, интеграции с веб-фреймворками, распределённый лимитер и потоковая передача больших файлов.
+**Deferred.** A synchronous facade, WASM, method catalog generation, ready-made token stores, web framework integrations, a distributed rate limiter and streaming of large files.
 
-### Типизированные REST-методы
+### Typed REST methods
 
-Ориентиры для [сравнения с Go SDK](go-parity.md) — `main` на `cc2c420` и снимок PR #25 на `235c4a7` с пакетами `user`, `crm`, `tasks`, `restv3`. В Rust Cargo feature `typed` открывает группы методов, заимствующих `&Client`. При включённой `oauth` доступна дополнительная группа для событий. Каждая выбирает имя REST-метода, проверяет версию, сериализует параметры и извлекает ожидаемый результат. Транспорт, сессия и бюджет попыток общие. Новые или редкие операции доступны через `call` и `call_json` независимо от `typed`.
+The reference points for the [comparison with the Go SDK](go-parity.md) are `main` at `cc2c420` and the snapshot of PR #25 at `235c4a7` with the packages `user`, `crm`, `tasks`, `restv3`. In Rust, the `typed` Cargo feature exposes method groups that borrow `&Client`. With `oauth` enabled, an additional group for events is available. Each group selects the REST method name, checks the version, serializes the parameters and extracts the expected result. The transport, session and attempt budget are shared. New or rare operations are available through `call` and `call_json` regardless of `typed`.
 
-| Группа | Методы | Особенности |
+| Group | Methods | Details |
 | --- | --- | --- |
-| `client.user()` · v1 | `profile`, `current`, `get`, `search`, `fields`, `admin` | `GetResult` сохраняет пользователей, `next` и `total`. Пустой массив профиля даёт `None` |
-| `client.department()` · v1 | `get`, `fields`, `add`, `update`, `delete` | [Справочник подразделений](typed-directory.md) |
-| `client.items()` · v1 | `get`, `list`, `fields`, `add`, `update`, `delete` | [Элементы CRM](typed-items.md) по `EntityTypeId`, включая смарт-процессы |
-| `client.crm_types()` · v1 | `get`, `get_by_entity_type_id`, `list`, `fields`, `add`, `update`, `delete` | [Настройки смарт-процессов](typed-crm-types.md). ID настроек и тип элемента передаются отдельно |
-| `client.categories()` · v1 | `get`, `list`, `fields`, `add`, `update`, `delete` | [Воронки CRM](typed-categories.md), включая нулевой ID общей воронки |
-| `client.templates()` · v1 | `get`, `list`, `fields`, `add`, `update`, `delete` | [Шаблоны](typed-templates.md). Отдельные варианты добавления и изменения через multipart используют те же REST-методы |
-| `client.numerators()` · v1 | `get`, `list`, `add`, `update`, `delete` | [Нумераторы](typed-numerators.md). Смещение следующей страницы вычисляется по размеру текущей |
-| `client.statuses()` · v1 | `get`, `list`, `fields`, `entity_types`, `entity_items`, `add`, `update`, `delete` | [Справочники CRM](typed-statuses.md). Код статуса и ID записи передаются раздельно |
-| `client.bank_details()` · v1 | `fields`, `get`, `list`, `add`, `update`, `delete` | [Счета](typed-bank-details.md). Свой ID и ссылка на родительский реквизит |
-| `client.addresses()` · v1 | `fields`, `types`, `list`, `add`, `update`, `delete` | [Адреса](typed-addresses.md). Для чтения по составному ключу используется список с фильтром |
-| `client.requisites()` · v1 | `fields`, `get`, `list`, `add`, `update`, `delete` | [Реквизиты CRM](typed-requisites.md), в том числе пользовательские поля |
-| `client.requisite_links()` · v1 | `fields`, `get`, `list`, `register`, `unregister` | [Связи реквизитов](typed-requisite-links.md). Для сделок см. также `selection()` в v3 |
-| `client.requisite_presets()` · v1 | `fields`, `get`, `list`, `countries`, `add`, `update`, `delete` | [Шаблоны реквизитов и страны](typed-requisite-presets-v1.md) |
-| `client.preset_fields()` · v1 | `fields`, `available_to_add`, `get`, `list`, `add`, `update`, `delete` | [Поля шаблона](typed-preset-fields.md). Ключ поля включает ID шаблона |
-| `client.requisite_userfields()` · v1 | `get`, `list`, `add`, `update`, `delete` | [Определения пользовательских полей реквизитов](typed-requisite-userfields.md) |
-| `client.crm().addresses(owner)` · v3 | `get`, `list`, `add`, `update`, `delete` | [Прямые адреса](typed-owner-addresses.md) компании и контакта. Тип владельца задаёт маршрут |
-| `client.crm().lead_addresses()` · v3 | `get`, `set`, `delete` | [Адрес лида](typed-lead-addresses.md) определяется по ID лида |
-| `client.crm().address_list(…)` · v3 | `crm.address.list` | [Общий список адресов](typed-lead-addresses.md). Разбор ответа зависит от версии клиента |
-| `client.crm().registration()` · v3 | [Поиск и регистрация по ИНН](typed-registration.md) | Сохраняем ИНН строкой. Отдельно обрабатываем ошибку после создания компании |
-| `client.crm().requisite_directory()` · v3 | [Общий список реквизитов и счета по владельцу](typed-requisite-directory.md) | `crm.requisite.list` выбирает контракт по версии клиента |
-| `client.crm().selection()` · v3 | [Выбор реквизитов в сделке](typed-requisite-selection.md) | Отдельные операции для клиента и продавца. При очистке передаём нулевой ID |
-| `client.crm().requisites(owner)` · v3 | Чтение [шаблонов](typed-requisite-presets.md) и CRUD для трёх групп | [Реквизиты](typed-owner-requisites.md), [банковские данные](typed-bank-requisites.md) и [адреса](typed-requisite-addresses.md) для компании или контакта |
-| `client.events()` · v1 OAuth | `available`, `get`, `bind`, `unbind`, `test` | [Подписки](typed-events.md). Для подтверждения доставки требуется входящее событие |
-| `client.crm()` · v3 | `get`, `list`, `add`, `update`, `delete` для сделок, контактов, компаний и [лидов](typed-leads.md) | Создание возвращает положительный `Id`. [Изменение и удаление](typed-crm-writes.md) читают `result.result` |
-| `client.tasks()` · v3 | `get`, `list`, `add`, `update`, `delete`, пять [методов результатов](typed-task-actions.md) | Создание задачи и запись результата читают `result.item`. Обновление задачи и удаление читают `result.result`, включая `false` |
+| `client.user()` · v1 | `profile`, `current`, `get`, `search`, `fields`, `admin` | `GetResult` keeps users, `next` and `total`. An empty profile array gives `None` |
+| `client.department()` · v1 | `get`, `fields`, `add`, `update`, `delete` | [Department directory](typed-directory.md) |
+| `client.items()` · v1 | `get`, `list`, `fields`, `add`, `update`, `delete` | [CRM items](typed-items.md) by `EntityTypeId`, including smart processes |
+| `client.crm_types()` · v1 | `get`, `get_by_entity_type_id`, `list`, `fields`, `add`, `update`, `delete` | [Smart process settings](typed-crm-types.md). The settings ID and the item type are passed separately |
+| `client.categories()` · v1 | `get`, `list`, `fields`, `add`, `update`, `delete` | [CRM categories (pipelines)](typed-categories.md), including the zero ID of the general category |
+| `client.templates()` · v1 | `get`, `list`, `fields`, `add`, `update`, `delete` | [Templates](typed-templates.md). Separate add and update variants through multipart use the same REST methods |
+| `client.numerators()` · v1 | `get`, `list`, `add`, `update`, `delete` | [Numerators](typed-numerators.md). The offset of the next page is calculated from the size of the current page |
+| `client.statuses()` · v1 | `get`, `list`, `fields`, `entity_types`, `entity_items`, `add`, `update`, `delete` | [CRM dictionaries](typed-statuses.md). The status code and the record ID are passed separately |
+| `client.bank_details()` · v1 | `fields`, `get`, `list`, `add`, `update`, `delete` | [Bank details](typed-bank-details.md). Own ID and a link to the parent requisite |
+| `client.addresses()` · v1 | `fields`, `types`, `list`, `add`, `update`, `delete` | [Addresses](typed-addresses.md). To read by a composite key, use the list with a filter |
+| `client.requisites()` · v1 | `fields`, `get`, `list`, `add`, `update`, `delete` | [CRM requisites](typed-requisites.md), including user fields |
+| `client.requisite_links()` · v1 | `fields`, `get`, `list`, `register`, `unregister` | [Requisite links](typed-requisite-links.md). For deals, see also `selection()` in v3 |
+| `client.requisite_presets()` · v1 | `fields`, `get`, `list`, `countries`, `add`, `update`, `delete` | [Requisite presets and countries](typed-requisite-presets-v1.md) |
+| `client.preset_fields()` · v1 | `fields`, `available_to_add`, `get`, `list`, `add`, `update`, `delete` | [Preset fields](typed-preset-fields.md). The field key includes the preset ID |
+| `client.requisite_userfields()` · v1 | `get`, `list`, `add`, `update`, `delete` | [Definitions of requisite user fields](typed-requisite-userfields.md) |
+| `client.crm().addresses(owner)` · v3 | `get`, `list`, `add`, `update`, `delete` | [Direct addresses](typed-owner-addresses.md) of a company and a contact. The owner type determines the route |
+| `client.crm().lead_addresses()` · v3 | `get`, `set`, `delete` | [The lead address](typed-lead-addresses.md) is identified by the lead ID |
+| `client.crm().address_list(…)` · v3 | `crm.address.list` | [General address list](typed-lead-addresses.md). Response parsing depends on the client version |
+| `client.crm().registration()` · v3 | [Search and registration by INN](typed-registration.md) | The INN is kept as a string. An error after the company is created is handled separately |
+| `client.crm().requisite_directory()` · v3 | [General requisite list and bank details by owner](typed-requisite-directory.md) | `crm.requisite.list` selects the contract by client version |
+| `client.crm().selection()` · v3 | [Requisite selection in a deal](typed-requisite-selection.md) | Separate operations for the client and the seller. Clearing sends a zero ID |
+| `client.crm().requisites(owner)` · v3 | Reading [presets](typed-requisite-presets.md) and CRUD for three groups | [Requisites](typed-owner-requisites.md), [bank details](typed-bank-requisites.md) and [addresses](typed-requisite-addresses.md) for a company or a contact |
+| `client.events()` · v1 OAuth | `available`, `get`, `bind`, `unbind`, `test` | [Subscriptions](typed-events.md). Confirming delivery requires an incoming event |
+| `client.crm()` · v3 | `get`, `list`, `add`, `update`, `delete` for deals, contacts, companies and [leads](typed-leads.md) | Creation returns a positive `Id`. [Update and delete](typed-crm-writes.md) read `result.result` |
+| `client.tasks()` · v3 | `get`, `list`, `add`, `update`, `delete`, five [result methods](typed-task-actions.md) | Creating a task and writing a result read `result.item`. Task update and delete read `result.result`, including `false` |
 
-Версия определяется URL. Вызов на неподходящем клиенте даёт `V1Unsupported` или `V3Unsupported` до HTTP. Автоматического переключения между версиями нет. Чтения используют `CallOptions::idempotent()`. Записи применяют базовую политику повторов.
+The URL determines the version. A call on an unsuitable client gives `V1Unsupported` or `V3Unsupported` before any HTTP request. There is no automatic switching between versions. Reads use `CallOptions::idempotent()`. Writes keep the default retry policy.
 
-- Вход и выход разделены. `Option<T>` позволяет отправить false и ноль или пропустить поле. В `extra` принимаются пользовательские поля и JSON null. Типизированное поле имеет приоритет. Исходная запись остаётся в `raw` и может содержать персональные данные.
-- Общие типы `typed::restv3` описывают выбор полей, фильтр, сортировку и пагинацию. Список возвращает одну страницу `result.items`. Порядок ключей `Order` задаёт приоритет, поэтому сериализуем параметры прямо в байты. Дубликат ключа отклоняем. Тест проверяет последовательность ключей в принятом HTTP-теле.
-- Для добавления метода нужны типы параметров и результата, пример запроса, тесты формы ответа, проверки версии, повторов и запись в [каталоге](typed-0.1.md). Обобщённый вызов остаётся доступен при неполном покрытии.
+- Input and output are separate. `Option<T>` lets you send false and zero or omit a field. `extra` accepts user fields and JSON null. A typed field takes precedence. The original record stays in `raw` and can contain personal data.
+- The common `typed::restv3` types describe field selection, filter, sorting and pagination. A list returns one page of `result.items`. The key order in `Order` sets the priority, so the SDK serializes the parameters directly into bytes. A duplicate key is rejected. A test checks the key sequence in the received HTTP body.
+- Adding a method requires parameter and result types, a request example, response shape tests, version and retry checks and an entry in the [catalog](typed-0.1.md). The generic call remains available where coverage is incomplete.
 
-## 2. Устройство крейта
+## 2. Crate structure
 
-Один пакет, одна версия и один HTTP-клиент на контекст авторизации. Клоны `Client` разделяют пул и состояние через `Arc<Inner>`. Активный обход и буфер строк принадлежат конкретному `Pager`. Клиенты разных порталов и пользователей не разделяют состояние токенов.
+One package, one version and one HTTP client per authorization context. Clones of `Client` share the pool and state through `Arc<Inner>`. The state of an active pagination and its row buffer belong to a specific `Pager`. Clients of different portals and users do not share token state.
 
-| Компонент | Публичная поверхность | Что делает внутри |
+| Component | Public surface | What it does internally |
 | --- | --- | --- |
-| `lib.rs`, `client.rs` | `Client`, `ClientBuilder`, `CallOptions`, `Retry` | Выбирает endpoint и режим авторизации, создаёт план вызова |
-| `endpoint.rs`, `request.rs` | Скрыты | Проверяют URL и метод, нормализуют параметры, описывают повторно собираемое тело |
-| `execute.rs`, `transport.rs` | Скрыты | Первый управляет попытками и обновлением токена. Второй выполняет одну HTTP-попытку через reqwest с rustls |
-| `response.rs`, `error.rs`, `id.rs` | `CallResult`, `Error`, `ApiError`, `Id`, `unwrap_key`, `is_empty` | Декодируют конверт и метаданные, сохраняют исходное значение результата |
-| `batch.rs`, `phpq.rs` | `Batch`, `BatchChunk`, `CmdId`, `CmdState`, `result_ref`, `BatchResult` | Проверяют граф ссылок, кодируют команды и сопоставляют ответы. PHP-кодек внутренний |
-| `pager.rs`, `multifield.rs` | `Pager`, `ScanOptions`, `Multifield` | Стратегии offset и ID, буфер, конструкторы строк PHONE и EMAIL |
-| `multipart.rs` | `Upload`, `Client::call_multipart` | Собирает ограниченный набор полей и файлов заново на каждую разрешённую попытку |
-| [`typed/`](../src/typed/mod.rs) | `user`, `department`, `crm`, `crm::items`, `tasks`, `restv3` | Проверяют контракт конкретного REST-метода |
-| `oauth/` | `oauth::Client`, `TokenSet`, `TokenStore`, `Session` | Обменивает код, обновляет токены и координирует их сохранение |
-| `app/` | `AppRequest`, `AppEvent`, `Verifier`, `Verified<T>` | Разбирает входящие данные, проверяет принадлежность установки и выдаёт проверенный контекст |
+| `lib.rs`, `client.rs` | `Client`, `ClientBuilder`, `CallOptions`, `Retry` | Selects the endpoint and authorization mode, creates the call plan |
+| `endpoint.rs`, `request.rs` | Hidden | Validate the URL and method, normalize parameters, describe a body that can be rebuilt |
+| `execute.rs`, `transport.rs` | Hidden | The first manages attempts and token refresh. The second makes one HTTP attempt through reqwest with rustls |
+| `response.rs`, `error.rs`, `id.rs` | `CallResult`, `Error`, `ApiError`, `Id`, `unwrap_key`, `is_empty` | Decode the envelope and metadata, keep the original result value |
+| `batch.rs`, `phpq.rs` | `Batch`, `BatchChunk`, `CmdId`, `CmdState`, `result_ref`, `BatchResult` | Validate the reference graph, encode commands and match responses. The PHP codec is internal |
+| `pager.rs`, `multifield.rs` | `Pager`, `ScanOptions`, `Multifield` | Offset and ID strategies, a buffer, constructors for PHONE and EMAIL rows |
+| `multipart.rs` | `Upload`, `Client::call_multipart` | Builds a limited set of fields and files again for each allowed attempt |
+| [`typed/`](../src/typed/mod.rs) | `user`, `department`, `crm`, `crm::items`, `tasks`, `restv3` | Check the contract of a specific REST method |
+| `oauth/` | `oauth::Client`, `TokenSet`, `TokenStore`, `Session` | Exchanges the code, refreshes tokens and coordinates their persistence |
+| `app/` | `AppRequest`, `AppEvent`, `Verifier`, `Verified<T>` | Parses incoming data, checks which installation it belongs to and returns a verified context |
 
-### Зависимости и сборка
+### Dependencies and build
 
-- Базовая сборка без дополнительных Cargo features включает вебхуки, JSON, batch, оба обхода и мультиполя. Ядро использует Tokio, reqwest, rustls, serde, serde_json, url и thiserror. Внешний проект может подключить [локальный портал](test-portal.md) через `test-support`. Тогда `wiremock` становится зависимостью библиотеки.
-- В [Cargo.toml](../Cargo.toml) `oauth` добавляет сессии, `app` включает `oauth` и проверку событий, `multipart` включает `reqwest/multipart` и `base64`. Для `typed` дополнительных зависимостей нет. [CI](../.github/workflows/ci.yml) проверяет 14 конфигураций библиотеки без dev-зависимостей. В матрицу входят 12 сочетаний авторизации, файлов и типизированных методов, отдельный `test-support` и все возможности вместе.
-- Rust edition 2021, минимальная версия компилятора 1.88 для зафиксированных зависимостей. Проверяем MSRV и stable на Linux, stable также на macOS и Windows.
-- Рабочее имя для импорта — `bitrix24`. Публичное имя пакета, организацию и владельца утверждаем до публикации. При различии имён сохраняем `use bitrix24::…` через `[lib]`.
+- The default build without additional Cargo features includes webhooks, JSON, batch, both pagination modes and multifields. The core uses Tokio, reqwest, rustls, serde, serde_json, url and thiserror. An external project can connect the [local portal](test-portal.md) through `test-support`. `wiremock` then becomes a dependency of the library.
+- In [Cargo.toml](../Cargo.toml), `oauth` adds sessions, `app` includes `oauth` and event verification, `multipart` includes `reqwest/multipart` and `base64`. `typed` has no additional dependencies. [CI](../.github/workflows/ci.yml) checks 14 library configurations without dev dependencies. The matrix contains 12 combinations of authorization, files and typed methods, a separate `test-support` and all features together.
+- Rust edition 2021, minimum compiler version 1.88 for the locked dependencies. MSRV and stable are checked on Linux, stable also on macOS and Windows.
+- The working import name is `bitrix24`. The public package name, organization and owner are approved before publication. If the names differ, `use bitrix24::…` is kept through `[lib]`.
 
-### Прохождение вызова
+### Call flow
 
 ```mermaid
 flowchart TD
-    U["Код интеграции"] --> C["Client.call / call_opts"]
+    U["Integration code"] --> C["Client.call / call_opts"]
     U --> T["typed: user / department / items / crm / tasks"] --> C
-    C --> P["Проверка входа и план запроса"]
+    C --> P["Input validation and request plan"]
     B["Batch / Pager / Upload"] --> P
-    P --> E["Исполнитель и бюджет попыток"]
-    E --> A["Снимок авторизации"]
-    A --> H["Сборка тела и одна HTTP-попытка"]
-    H --> D["Разбор статуса, заголовков и конверта"]
-    D --> R["Результат или ошибка"]
-    D -->|допустимый повтор| E
-    D -->|expired_token| S["Общая OAuth-сессия"]
-    S -->|пара сохранена| E
-    S -->|ошибка| R
+    P --> E["Executor and attempt budget"]
+    E --> A["Authorization snapshot"]
+    A --> H["Body assembly and one HTTP attempt"]
+    H --> D["Parsing of status, headers and envelope"]
+    D --> R["Result or error"]
+    D -->|allowed retry| E
+    D -->|expired_token| S["Shared OAuth session"]
+    S -->|pair saved| E
+    S -->|error| R
 ```
 
-`Batch` и `Pager` используют внутренний исполнитель клиента. План хранит метод, тип тела, параметры без авторизации и политику повтора. Кодек batch сохраняет порядок команд при добавлении `auth`. Снимок токена берётся заново перед отправкой. Независимые запросы обходятся без общей блокировки на время сети. Запросы обмена кода, обновления и проверки приложения идут через выделенный транспорт авторизации без рекурсивных повторов REST.
+`Batch` and `Pager` use the internal executor of the client. The plan stores the method, body type, parameters without authorization and the retry policy. The batch codec keeps the command order when it adds `auth`. The token snapshot is taken again before each send. Independent requests do not hold a shared lock during network I/O. Code exchange, refresh and application verification requests go through a dedicated authorization transport without recursive REST retries.
 
-## 3. Контракт клиента
+## 3. Client contract
 
-Сохраняем основной путь спайка. Пример компилируется с текущим интерфейсом.
+The main path of the spike is kept. The example compiles with the current interface.
 
 ```rust
 use bitrix24::{Client, Id};
@@ -127,86 +127,86 @@ async fn current_user(client: &Client) -> bitrix24::Result<Id> {
 }
 ```
 
-| Операция | Контракт версии 0.1 |
+| Operation | Version 0.1 contract |
 | --- | --- |
-| `Client::new(url)`, `Client::builder(url)` | Вебхук. URL разбирается один раз по сегментам пути. v1 получает один суффикс `.json`, v3 принимает имя без суффикса |
-| `Client::from_session_v3(session)` | Клиент OAuth v3 использует ту же сессию и сохраняет адрес v1 в хранилище |
-| `Client::from_session(session)` | Конструктор OAuth v1. Endpoint связан с сессией. Пользовательский параметр верхнего уровня `auth` запрещён |
-| `call`, `call_opts` | `Serialize` → `Result<CallResult>`. Объект передаём как есть, `()` и `null` превращаем в `{}`. Массив и скаляр отклоняются |
-| [`lookup`](result-helpers.md), `CallResult::path` | Чтение по пути без копирования значения, проверка неоднозначных ключей |
-| `call_json`, `CallResult::decode<T>` | Декодируют только `result`. Для списков сохраняем доступ к `next`, `total`, `time` через `call` |
-| `call_batch`, `call_batch_chunked` | `Result<BatchResult>`. При частичном успехе доступны исходный порядок и результат каждой команды |
-| `pages`, `scan` | Возвращают `Result<Pager>`. Доступны `next_page()`, `take(n)` и `take_with_page_limit(n, max_pages)`. Имя смещения настраивает `pages_with_cursor` |
+| `Client::new(url)`, `Client::builder(url)` | Webhook. The URL is parsed once by path segments. v1 gets a single `.json` suffix, v3 takes the name without a suffix |
+| `Client::from_session_v3(session)` | The OAuth v3 client uses the same session and keeps the v1 endpoint in the store |
+| `Client::from_session(session)` | OAuth v1 constructor. The endpoint is bound to the session. A user-supplied top-level `auth` parameter is forbidden |
+| `call`, `call_opts` | `Serialize` → `Result<CallResult>`. An object is passed as is, `()` and `null` become `{}`. An array and a scalar are rejected |
+| [`lookup`](result-helpers.md), `CallResult::path` | Reading by path without copying the value, check for ambiguous keys |
+| `call_json`, `CallResult::decode<T>` | Decode only `result`. For lists, `next`, `total`, `time` stay accessible through `call` |
+| `call_batch`, `call_batch_chunked` | `Result<BatchResult>`. On partial success, the original order and the result of each command are available |
+| `pages`, `scan` | Return `Result<Pager>`. `next_page()`, `take(n)` and `take_with_page_limit(n, max_pages)` are available. `pages_with_cursor` sets the offset name |
 
-**Идентификаторы и ответы.** `Id` принимает целое JSON-число или десятичную строку в пределах `u64`. Исключаем преобразование через `f64` и округление. Результат хранится как `Box<RawValue>`. Явный `result: null` допустим. Отсутствие результата и распознаваемой ошибки даёт ошибку протокола. Непустой ошибочный блок без кода никогда не становится успехом. Если присутствует повреждённый курсор, возвращаем ошибку с названием поля. Содержимое полей CRM, включая форматированный COMMENTS, не переписываем.
+**Identifiers and responses.** `Id` accepts a JSON integer or a decimal string within `u64`. There is no conversion through `f64` and no rounding. The result is stored as `Box<RawValue>`. An explicit `result: null` is allowed. The absence of both a result and a recognizable error gives a protocol error. A non-empty error block without a code never becomes a success. If a corrupted cursor is present, the SDK returns an error with the field name. The contents of CRM fields, including formatted COMMENTS, are not rewritten.
 
-**Ошибки.** Сохраняем расширяемый `Error` с категориями параметров, транспорта, REST, декодирования и частичного выполнения. Добавляем ошибки протокола, авторизации, сохранения токенов и проверки приложения. `ApiError` сохраняет HTTP-статус, исходный код, описание, детали валидации и `Retry-After`, если он есть. Код может быть пустым. И в v1, и в v3 форму ошибки определяет JSON. Для групповой записи возвращаем подтверждённые результаты и отдельно отмечаем команды с неизвестным исходом.
+**Errors.** `Error` stays extensible, with the categories of parameters, transport, REST, decoding and partial execution. Protocol, authorization, token persistence and application verification errors are added. `ApiError` keeps the HTTP status, original code, description, validation details and `Retry-After`, if present. The code can be empty. In both v1 and v3, the JSON determines the error shape. For a group write, the SDK returns the confirmed results and separately marks commands with an unknown outcome.
 
-[Срок выполнения вызова](call-timeout.md) задаёт `Client::with_call_timeout`, для отдельной страницы есть `Pager::with_page_timeout`. Каждая часть batch получает свой срок.
+`Client::with_call_timeout` sets the [call deadline](call-timeout.md), and `Pager::with_page_timeout` is available for a single page. Each batch chunk gets its own deadline.
 
-**Транспорт.** HTTPS обязателен для портала и OAuth. Тесты используют локальный сервер через отдельный конструктор для loopback, доступный только с явным включением в тестовом коде. Базовый URL REST не содержит query, fragment или userinfo. Имя метода — один сегмент пути. Прокси, корневые сертификаты и пул настраиваются методами `ClientBuilder`, типы reqwest в публичный API не входят. В 0.1 для этого был метод `http_builder`, в 0.2 он удален. При сборке клиент отключает перенаправления и применяет таймауты SDK. Значения по умолчанию — 10 с на подключение и 90 с на одну REST-попытку, оба настраиваемы. Общий срок операции задаёт вызывающая сторона. Прерывание запроса не отменяет уже начатую запись на портале.
+**Transport.** HTTPS is required for the portal and OAuth. Tests use a local server through a separate loopback constructor, available only when explicitly enabled in test code. The REST base URL contains no query, fragment or userinfo. The method name is one path segment. The proxy, root certificates and pool are configured with `ClientBuilder` methods, and reqwest types are not part of the public API. In 0.1 the `http_builder` method did this, in 0.2 it was removed. When it is built, the client disables redirects and applies the SDK timeouts. The defaults are 10 s to connect and 90 s per REST attempt, both configurable. The caller sets the total deadline of the operation. Interrupting a request does not cancel a write that has already started on the portal.
 
-## 4. Повторы и лимиты
+## 4. Retries and limits
 
-Один бюджет для всех REST-попыток одного запроса, включая повтор после обновления авторизации. По умолчанию до четырёх отправок с первой попыткой, задержки 1, 2, 4 с для временных ошибок. Для обхода бюджет применяется к странице, для пакета — к одной части. Значение `Retry-After` не сокращаем ради локального ограничения. Когда ждать дольше допустимого, возвращаем ошибку с подсказкой вызывающему коду.
+There is one budget for all REST attempts of one request, including the retry after an authorization refresh. By default, up to four sends including the first attempt, with delays of 1, 2, 4 s for temporary errors. For pagination the budget applies to a page, for a batch to one chunk. The `Retry-After` value is not shortened to fit a local limit. When the wait is longer than allowed, the SDK returns an error with a hint for the calling code.
 
-| Ситуация | Решение исполнителя |
+| Situation | Executor decision |
 | --- | --- |
-| Верхнеуровневый `QUERY_LIMIT_EXCEEDED` | Повтор в пределах бюджета, включая запись. Отдельный отказ команды остаётся в результате пакета |
-| `OPERATION_TIME_LIMIT`, v3 `RATELIMITEXCEPTION`, SQL `QUERYTIMELIMITEXCEPTION` | Вернуть причину и доступную задержку. Приложение решает, когда возобновить метод |
-| Транспортный сбой или 5xx без кода | Повтор только с явным `CallOptions::idempotent()`. Помощники чтения задают его для списков. Обычная запись, multipart и batch по умолчанию не повторяются |
-| Верхнеуровневый `401 expired_token` у OAuth | При доступной попытке один раз запросить действующую пару и повторно собрать тело. При повторном истечении вернуть ошибку |
-| Ошибка команды, прав, структуры ответа или данных | Сохранить сведения о выполнении и вернуть результат или ошибку без нового запроса |
+| Top-level `QUERY_LIMIT_EXCEEDED` | Retry within the budget, including writes. The refusal of an individual command stays in the batch result |
+| `OPERATION_TIME_LIMIT`, v3 `RATELIMITEXCEPTION`, SQL `QUERYTIMELIMITEXCEPTION` | Return the cause and, if the response provides one, the delay. The application decides when to resume the method |
+| Transport failure or 5xx without a code | Retry only with an explicit `CallOptions::idempotent()`. The read helpers set it for lists. A regular write, multipart and batch are not retried by default |
+| Top-level `401 expired_token` with OAuth | If an attempt is available, request a valid pair once and rebuild the body. If the token expires again, return an error |
+| Command, permission, response structure or data error | Keep the execution details and return a result or an error without a new request |
 
-Приоритет имеет конкретный код API. Предложенные таймауты и бюджет — политика SDK. Ограничения сервера описаны в [документации о лимитах](https://apidocs.bitrix24.ru/limits.html).
+A specific API code takes precedence. The proposed timeouts and budget are SDK policy. The server limits are described in the [limits documentation](https://apidocs.bitrix24.com/limits.html).
 
-## 5. Пакеты, обход и файлы
+## 5. Batches, pagination and files
 
-**Batch v1.** Перед первой отправкой проверяем и кодируем все команды, включая последнюю часть. Разбиваем по 50 в исходном порядке. Полностью числовые имена команд запрещены, поскольку PHP может вернуть позиционный массив. Маркеры `$result[id][…]` должны ссылаться на более раннюю команду той же части. Для ссылок требуем `halt=true`, чтобы после ошибки не отправлять зависимую запись с неразрешённым значением. Ссылку вперёд, пропущенный ID или пересечение границы пакета отклоняем до HTTP. Это правило проверяет порядок команд, но не гарантирует наличие поля в ответе. Порядок задаёт список команд, сортировка ключей JSON на него не влияет. Вложенные значения кодируем один раз. Для PHP-скобок сохраняем различие между `false` → `0`, `null` → пустое значение и пустым контейнером → отсутствие ключа.
+**Batch v1.** Before the first send, the SDK validates and encodes all commands, including the last chunk. It splits them by 50 in the original order. Fully numeric command names are forbidden because PHP can return a positional array. `$result[id][…]` markers must refer to an earlier command of the same chunk. References require `halt=true`, so that a dependent write with an unresolved value is not sent after an error. A forward reference, a missing ID or a reference across a batch boundary is rejected before any HTTP request. This rule checks the command order but does not guarantee that the field is present in the response. The command list sets the order, and sorting of JSON keys does not affect it. Nested values are encoded once. For PHP brackets, the SDK keeps the distinction between `false` → `0`, `null` → an empty value and an empty container → no key.
 
-В результате различаем пять состояний. Порядок и ID команд сохраняются для всего исходного плана.
+The result distinguishes five states. The order and IDs of commands are kept for the whole original plan.
 
-| Состояние | Когда используется |
+| State | When it is used |
 | --- | --- |
-| `Success` | Получен результат, включая явный null |
-| `Failed` | Портал указал ошибку этой команды |
-| `Skipped` | Команда в отправленной части после ошибки при `halt=true` |
-| `Unknown` | Запрос мог выполниться, подтверждение отсутствует |
-| `NotSent` | Часть ещё не отправлялась, когда выполнение остановилось |
+| `Success` | A result was received, including an explicit null |
+| `Failed` | The portal reported an error for this command |
+| `Skipped` | A command in a sent chunk after an error with `halt=true` |
+| `Unknown` | The request may have run, there is no confirmation |
+| `NotSent` | The chunk had not been sent yet when execution stopped |
 
-`halt` останавливает и следующие части. Секции принимают объект и пустой массив. Необъяснимое отсутствие результата или иная форма секции даёт ошибку протокола с доступными подтверждёнными ответами. `Error::Chunked` несёт индекс части с нуля, её причину и частичный результат. При потере ответа приложение сверяет состояние данных перед повтором. Частичный результат доступен, если выполнение вернуло ошибку, в том числе при внутреннем таймауте HTTP. При внешней отмене future возвращаемого значения нет. Для длительных заданий с контрольными точками сохраняйте результат каждой части отдельно, предварительно проверив весь план через `Batch::prepare()`. Он возвращает проверенный план с упорядоченным набором частей для последовательного выполнения. Отката выполненных команд SDK не обещает. [Протокол batch v1](https://apidocs.bitrix24.ru/settings/how-to-call-rest-api/batch.html).
+`halt` also stops the following chunks. Sections accept an object and an empty array. An unexplained missing result or any other section shape gives a protocol error with the available confirmed responses. `Error::Chunked` carries the zero-based chunk index, its cause and the partial result. If a response is lost, the application reconciles the state of the data before a retry. The partial result is available if execution returned an error, including on an internal HTTP timeout. If the future is cancelled from outside, there is no return value. For long jobs with checkpoints, save the result of each chunk separately after validating the whole plan through `Batch::prepare()`. It returns a validated plan with an ordered set of chunks for sequential execution. The SDK does not promise a rollback of executed commands. [Batch v1 protocol](https://apidocs.bitrix24.com/settings/how-to-call-rest-api/batch.html).
 
-**Обход v1.** `pages` уважает начальный `start` и использует `next`. Ноль допустим как старт. Повтор нуля после запроса с нулём означает отсутствие прогресса. Конец обозначается отсутствием `next`. Повтор, откат или пустая страница с продолжением дают ошибку. Проверяем страницу до изменения курсора и буфера. После ошибки `take` ранее считанные строки доступны для следующей попытки. `take(0)` не обращается к сети.
+**v1 pagination.** `pages` respects the initial `start` and uses `next`. Zero is allowed as a start. A repeated zero after a request with zero means no progress. The absence of `next` marks the end. A repeat, a step back or an empty page with a continuation gives an error. The page is checked before the cursor and buffer change. After a `take` error, the rows read earlier are available for the next attempt. `take(0)` does not access the network.
 
-`scan` поддерживает списки с числовым уникальным ID. Для первого выпуска фиксируем профиль `crm.deal.list` и явные настройки пути к строкам, имени поля ID и ключа сортировки/фильтра. Используем `start=-1`, пары `ASC / >ID` либо `DESC / <ID`. Регистр верхнеуровневых `filter`, `order`, `start` игнорируем, дубликаты и конфликты с сортировкой или границей фильтра отклоняем. В batch v1 порядок ключей сохраняет `serde_json` с `preserve_order`. Требуем строгий порядок ID, завершаем на пустой странице. Обход не гарантирует снимок базы при конкурентных изменениях.
+`scan` supports lists with a unique numeric ID. The first release fixes the `crm.deal.list` profile and explicit settings for the path to the rows, the ID field name and the sort/filter key. It uses `start=-1` and the pairs `ASC / >ID` or `DESC / <ID`. The letter case of top-level `filter`, `order`, `start` is ignored, while duplicates and conflicts with the sorting or the filter bound are rejected. In batch v1, `serde_json` with `preserve_order` keeps the key order. The SDK requires a strict ID order and finishes on an empty page. The scan does not guarantee a snapshot of the database under concurrent changes.
 
-**CRM и файлы.** `Multifield::add/set/delete` сериализует одну строку. Изменение и удаление требуют ID строки, удаление передаёт `DELETE=Y`. Для multipart нужны имя поля, имя файла, байты и проверяемый лимит суммарного размера до отправки. Лимит по умолчанию 16 МиБ для суммы текстовых значений и содержимого файлов без MIME-обрамления. Меняется через `Upload::limit`. При обновлении OAuth заново создаём форму из тех же байтов. Методы с base64 в JSON вызываются через обычный `call`. Для [шаблонов CRM](acceptance.md#docx) используем `Upload::base64_file`. В лимит входят имя и размер после кодирования.
+**CRM and files.** `Multifield::add/set/delete` serializes one row. Update and delete require the row ID, delete sends `DELETE=Y`. Multipart needs a field name, a file name, bytes and a limit on the total size that is checked before sending. The default limit is 16 MiB for the sum of text values and file contents without MIME framing. It is changed through `Upload::limit`. On an OAuth refresh, the form is created again from the same bytes. Methods with base64 in JSON are called through the regular `call`. For [CRM templates](acceptance.md#docx), use `Upload::base64_file`. The limit includes the name and the size after encoding.
 
-## 6. OAuth и приложения
+## 6. OAuth and applications
 
-### Сессия и ротация
+### Session and rotation
 
-1. Приложение создаёт одноразовый `state`, проверяет его в callback и вызывает `oauth::Client::exchange_code`. Секрет клиента доступен только транспорту авторизации. Регион выбирает доверенная конфигурация приложения.
-2. `TokenSet` хранит полную пару, срок, подтверждённый endpoint и идентификаторы. Ключ хранения включает `client_id`, `member_id`, `user_id` и идентификатор независимой выдачи, если у пользователя несколько сессий. Отдельный ключ установки для событий состоит из `client_id` и `member_id`.
-3. `TokenStore: Send + Sync` предоставляет асинхронную загрузку и условное сохранение **всей** пары по версии. Хранилище передаётся как `Arc<dyn TokenStore>`, методы возвращают `Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>`. Задача обновления владеет клоном Arc и данными запроса, поэтому удовлетворяет `Send + 'static`. Вызывающее приложение реализует хранилище. Для примеров достаточно реализации в памяти. `Session` связывает хранилище, доверенную конфигурацию и текущее поколение токенов. Перед автоматическим продлением или `Session::refresh_now()` вызывается `TokenStore::before_refresh`. По умолчанию он ничего не делает. Пример приёмки сохраняет отметку о начале обмена, снимает её вместе с записью новой пары и блокирует повторное использование прежней пары после прерывания.
-4. При истечении токена один запрос инициирует продление для своего поколения. Остальные ждут тот же результат. Запоздалый ответ старого поколения использует уже обновлённую пару. Смена пары проходит в общей задаче Tokio, которая не отменяется при уходе первого ожидающего. Отдельный мьютекс сериализует только задачи продления. Блокировка чтения состояния снимается до сетевой операции и обращения к хранилищу.
-5. До публикации новой пары сверяем установку и пользователя и сохраняем её. При конфликте версии перечитываем подтверждённое состояние. При ошибке записи удерживаем полученную пару для повторного сохранения, блокируем новые вызовы с устаревшей парой и возвращаем ошибку. Повтор сохранения через `Session::retry_save()` не делает ещё один обмен. Если процесс завершился до сохранения или ответ на обмен потерян, приложение восстанавливает сессию из последней подтверждённой версии. Если восстановление невозможно, нужен повторный вход.
+1. The application creates a one-time `state`, checks it in the callback and calls `oauth::Client::exchange_code`. The client secret is available only to the authorization transport. Trusted application configuration selects the region.
+2. `TokenSet` stores the full pair, the lifetime, the confirmed endpoint and the identifiers. The storage key includes `client_id`, `member_id`, `user_id` and the identifier of an independent grant if the user has several sessions. A separate installation key for events consists of `client_id` and `member_id`.
+3. `TokenStore: Send + Sync` provides asynchronous loading and conditional saving of the **entire** pair by version. The store is passed as `Arc<dyn TokenStore>`, and its methods return `Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>`. The refresh task owns a clone of the Arc and the request data, so it satisfies `Send + 'static`. The calling application implements the store. An in-memory implementation is enough for examples. `Session` connects the store, the trusted configuration and the current token generation. `TokenStore::before_refresh` is called before an automatic refresh or `Session::refresh_now()`. By default it does nothing. The acceptance example saves a mark that the exchange has started, clears it together with writing the new pair and blocks reuse of the previous pair after an interruption.
+4. When the token expires, one request initiates the refresh for its generation. The others wait for the same result. A late response of an old generation uses the pair that has already been refreshed. The pair is rotated in a shared Tokio task, which is not cancelled when the first waiter leaves. A separate mutex serializes only the refresh tasks. The state read lock is released before the network operation and the store access.
+5. Before publishing a new pair, the SDK checks the installation and the user and saves the pair. On a version conflict, it rereads the confirmed state. On a write error, it holds the received pair for another save, blocks new calls with the outdated pair and returns an error. Retrying the save through `Session::retry_save()` does not make another exchange. If the process ended before the save or the exchange response was lost, the application restores the session from the last confirmed version. If it cannot be restored, a new login is needed.
 
-Гарантия одного продления действует на клоны одной `Session` в процессе. Между процессами приложение сериализует обмен до обращения к серверу. Условная запись сама по себе защищает только хранилище. Сроки и сценарии — [полный OAuth](https://apidocs.bitrix24.ru/settings/oauth/) и [обновление пары](https://apidocs.bitrix24.ru/settings/oauth/auto-renewal.html).
+The guarantee of a single refresh applies to clones of one `Session` within a process. Between processes, the application serializes the exchange before contacting the server. A conditional write by itself protects only the store. Lifetimes and scenarios: [full OAuth](https://apidocs.bitrix24.com/settings/oauth/) and [pair refresh](https://apidocs.bitrix24.com/settings/oauth/auto-renewal.html).
 
-### Входящие запросы
+### Incoming requests
 
-`app` работает с query, Content-Type и байтами тела без привязки к серверному фреймворку. Лимит тела по умолчанию 1 МиБ. Для страницы приложения из query читаем только `DOMAIN`, `PROTOCOL`, `LANG` и `APP_SID`. Токены читаем только из тела. События приходят в JSON или form-urlencoded с PHP-скобками. Разбор возвращает непроверенные типы. Создать `Verified<T>` может только проверяющий модуль.
+`app` works with the query, Content-Type and body bytes and is not tied to a server framework. The default body limit is 1 MiB. For an application page, only `DOMAIN`, `PROTOCOL`, `LANG` and `APP_SID` are read from the query. Tokens are read only from the body. Events arrive as JSON or form-urlencoded with PHP brackets. Parsing returns unverified types. Only the verifying module can create `Verified<T>`.
 
-| Источник | Что проверяет SDK | Что делает приложение после проверки |
+| Source | What the SDK checks | What the application does after the check |
 | --- | --- | --- |
-| Открытие страницы | `app.info` на доверенном сервере авторизации, совпадение приложения, портала, домена и при наличии endpoint | Использует подтверждённый контекст для текущего пользователя |
-| `ONAPPINSTALL`, переустановка | Та же проверка, включая соответствие `client_endpoint` | Сохраняет установку и непустой `application_token` |
-| `ONAPPUPDATE` | Подтверждает принадлежность нового контекста авторизации той же установке. При недостатке данных отклоняет автоматическую замену | Атомарно заменяет токен событий после проверки |
-| Обычное событие, `ONAPPUNINSTALL` | Ищет ожидаемую установку через приложение, сравнивает непустые токены событий за постоянное время | Обрабатывает событие либо деактивирует установку и связанные сессии |
+| Page opening | `app.info` on the trusted authorization server, match of the application, portal, domain and, if present, the endpoint | Uses the confirmed context for the current user |
+| `ONAPPINSTALL`, reinstall | The same check, including the match of `client_endpoint` | Saves the installation and a non-empty `application_token` |
+| `ONAPPUPDATE` | Confirms that the new authorization context belongs to the same installation. If data is insufficient, rejects automatic replacement | Atomically replaces the event token after the check |
+| Regular event, `ONAPPUNINSTALL` | Looks up the expected installation through the application, compares non-empty event tokens in constant time | Handles the event or deactivates the installation and the related sessions |
 
-Для проверки через `app.info` фиксируем региональные адреса `oauth.bitrix24.tech` и `oauth.bitrix.info` по образцу локального Go SDK. Входной `server_endpoint` может определять лишь порядок. Второй регион допустим только при неизвестном токене. Поддержка каждой заявленной зоны требует проверки на соответствующем тестовом приложении. Сверка событий основана на [правилах обработки событий](https://apidocs.bitrix24.ru/api-reference/events/safe-event-handlers.html).
+For the check through `app.info`, the regional addresses `oauth.bitrix24.tech` and `oauth.bitrix.info` are fixed, following the local Go SDK. The incoming `server_endpoint` can determine only the order. The second region is allowed only when the token is unknown. Support for each declared zone requires a check on a corresponding test application. Event matching is based on the [event handling rules](https://apidocs.bitrix24.com/api-reference/events/safe-event-handlers.html).
 
-**Неоднозначный ответ.** Противоречие между `result` и `error`, повтор кода ошибки или позиционный массив вместо конверта останавливают вызов. В batch повреждённый курсор сохраняет подтверждённые ID в `partial`. Результат после остановки по `halt` переводит пропуски отправленной части в `Unknown`.
+**Ambiguous response.** A contradiction between `result` and `error`, a repeated error code or a positional array instead of an envelope stops the call. In a batch, a corrupted cursor keeps the confirmed IDs in `partial`. A result after a `halt` stop turns the skipped commands of the sent chunk into `Unknown`.
 
-**Диагностика.** Стандартные `Debug`, `Display` и цепочки ошибок показывают метод, номер попытки, статус и код, когда они доступны. Для ошибки декодирования остаются категория, строка и столбец. Исключаем URL вебхука, OAuth-параметры, значения форм, тела ответов и вложенные данные частичного успеха. Подробные данные доступны через явные методы чтения. SDK не ведёт журнал запросов и не связывается с внешними сервисами телеметрии.
+**Diagnostics.** The standard `Debug`, `Display` and error chains show the method, attempt number, status and code when they are available. For a decoding error, the category, line and column remain. The webhook URL, OAuth parameters, form values, response bodies and nested data of a partial success are excluded. Detailed data is available through explicit read methods. The SDK keeps no request log and does not contact external telemetry services.

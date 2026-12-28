@@ -1,6 +1,6 @@
-# Тестирование без доступа к Битрикс24
+# Testing without access to Bitrix24
 
-Добавьте `test-support` в тестовую зависимость. Для обычной сборки флаг выключен. Пример внешнего проекта находится в [CI](https://github.com/bitrix24/b24rustsdk/blob/main/.github/consumer/Cargo.toml).
+Enable `test-support` for the SDK in your dev dependencies. The flag stays off in a regular build. For an example of an external project, see [CI](https://github.com/bitrix24/b24rustsdk/blob/main/.github/consumer/Cargo.toml).
 
 ```toml
 [dev-dependencies]
@@ -28,8 +28,8 @@ portal.verify()?;
 # }
 ```
 
-Портал слушает только локальный интерфейс. Он принимает JSON-объекты по POST на маршрутах вебхука, а на маршруте `batch` v3 — массив команд. Используйте вымышленные данные. До `reset().await` или удаления портала память содержит параметры запросов и ответы. Снимки истории живут отдельно. Проверка OAuth, событий и файлов требует другого стенда.
+The portal listens only on the loopback interface. It accepts JSON objects by POST on webhook routes, and an array of commands on the v3 `batch` route. Use fictitious data. Until `reset().await` or until the portal is dropped, memory holds request parameters and responses. History snapshots live separately. Checking OAuth, events and files requires a different test environment.
 
-- Укажите имя метода без `.json`. Для `Client::call_batch_v3` используйте маршрут `batch` версии `V3` и ответ `Reply::ok(json!([...]))` с элементом на каждую команду. В `Call::params` такого запроса лежит массив команд. Очереди для v1 и v3 раздельные. Последний ответ повторяется до добавления нового. Повторные попытки клиента также расходуют очередь.
-- `calls()` возвращает историю в порядке прихода, а `calls_to()` оставляет одну пару версии и метода. Для точного числа вызовов проверяйте длину списка.
-- Неожиданный запрос получает HTTP 501. После завершения запросов вызовите `verify()`, чтобы обнаружить такие обращения и неиспользованные ответы. `reset().await` очищает сценарии, историю и счётчики без остановки сервера.
+- Specify the method name without `.json`. For `Client::call_batch_v3`, use the `batch` route of version `V3` and a `Reply::ok(json!([...]))` response with one element per command. `Call::params` of such a request holds the array of commands. The queues for v1 and v3 are separate. The last response repeats until a new one is added. Client retry attempts also consume the queue.
+- `calls()` returns the history in arrival order, and `calls_to()` returns only the calls for one version and method. To check the exact number of calls, check the length of the list.
+- An unexpected request receives HTTP 501. After the requests finish, call `verify()` to detect such requests and unused responses. `reset().await` clears the scenarios, history and counters without stopping the server.

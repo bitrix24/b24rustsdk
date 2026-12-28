@@ -1,8 +1,8 @@
-# Сравнение с Go SDK
+# Comparison with the Go SDK
 
-[Каталог Rust](typed-0.1.md) считает пары из версии REST и имени метода. Для фиксированного [снимка Go](https://github.com/bitrix24/b24gosdk/tree/235c4a7eee983b3f07813e97262612475a997839) совпадают 18 методов. Поведение проверяется на [общих локальных ответах](../tools/parity/contracts.json). Новые версии Go SDK требуют отдельного сравнения.
+The [Rust catalog](typed-0.1.md) counts pairs of a REST version and a method name. For the fixed [Go snapshot](https://github.com/bitrix24/b24gosdk/tree/235c4a7eee983b3f07813e97262612475a997839), 18 methods match. Behavior is checked on [shared local responses](../tools/parity/contracts.json). New Go SDK versions require a separate comparison.
 
-Выполните из корня Git-репозитория Rust SDK. Путь должен указывать на локальную копию Go SDK с указанным коммитом.
+Run the commands from the root of the Rust SDK Git repository. The path must point to a local copy of the Go SDK with the specified commit.
 
 ```sh
 python3 -B tools/test_typed_coverage.py

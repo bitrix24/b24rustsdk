@@ -1,6 +1,6 @@
-# OAuth для REST 3.0
+# OAuth for REST 3.0
 
-Включите `oauth`. Загрузите одну `Session` на приложение, установку и пользователя. Передайте её клон второму клиенту, чтобы оба использовали одну пару токенов и вместе обновляли её.
+Enable `oauth`. Load one `Session` per application, installation and user. Pass its clone to the second client so that both use one token pair and refresh it together.
 
 ```rust
 use bitrix24::{oauth::Session, Client, Result};
@@ -12,10 +12,10 @@ fn clients(session: Session) -> Result<(Client, Client)> {
 }
 ```
 
-Для настройки транспорта и повторов используйте `Client::session_v3_builder(session)`. Он возвращает обычный `ClientBuilder`. Вызов `.build()?` проверяет адрес v1 и добавляет сегмент `api` только к пути запросов v3. Схема, хост, порт и префикс сохраняются. В `TokenStore` остаётся исходный `client_endpoint` вида `https://example.test/site/rest/`. Адрес с окончанием `/rest/api/` в ответе OAuth или хранилище отклоняется.
+To configure the transport and retries, use `Client::session_v3_builder(session)`. It returns a regular `ClientBuilder`. The `.build()?` call checks the v1 endpoint and adds the `api` segment only to the path of v3 requests. The scheme, host, port and prefix are kept. `TokenStore` keeps the original `client_endpoint` of the form `https://example.test/site/rest/`. An address ending in `/rest/api/` in an OAuth response or in the store is rejected.
 
-По [правилам REST 3.0](https://apidocs.bitrix24.ru/api-reference/rest-v3.html) клиент отправляет POST с `Content-Type: application/json` на `…/rest/api/{method}` без `.json`. Сессия сама добавляет в JSON поле `auth`. Переданный вручную `auth` вызовет `Error::Params` до отправки.
+Following the [REST 3.0 rules](https://apidocs.bitrix24.com/api-reference/rest-v3.html), the client sends a POST with `Content-Type: application/json` to `…/rest/api/{method}` without `.json`. The session itself adds the `auth` field to the JSON. A manually passed `auth` causes `Error::Params` before sending.
 
-С `typed` доступны [методы CRM и задач](typed-0.1.md). [Получение сделки](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-get-rest-v3.html) читает `result.item`, [список](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) — одну страницу `result.items`. Задайте приоритет сортировки порядком ключей в `Order`, страницу — через `Pagination`. Клиент v3 отклоняет типизированные методы v1, `pages`, `scan`, batch v1 и multipart до HTTP. Для пакета используйте `call_batch_v3` с `BatchV3`: тело — массив команд, поэтому токен передаётся в заголовке `Authorization: Bearer`, а не в поле `auth`.
+With `typed`, [CRM and task methods](typed-0.1.md) are available. [Getting a deal](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-get-rest-v3.html) reads `result.item`, the [list](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-list-rest-v3.html) reads one page of `result.items`. Set the sort priority with the key order in `Order` and the page through `Pagination`. A v3 client rejects typed v1 methods, `pages`, `scan`, batch v1 and multipart before any HTTP request. For a batch, use `call_batch_v3` with `BatchV3`: the body is an array of commands, so the token is passed in the `Authorization: Bearer` header and not in the `auth` field.
 
-При HTTP 401 с `expired_token` и доступной попытке клиент может обновить токены один раз за вызов. Оба клиента проверяют ту же установку, пользователя и адрес v1. Если хранилище временно не смогло записать новую пару, оба клиента вернут `OAuthError::Storage`. После восстановления хранилища вызовите `session.retry_save().await?` на сохранённом клоне сессии. Он повторит запись без нового обмена токенов. Между процессами обновление координирует приложение.
+On HTTP 401 with `expired_token` and an available attempt, the client can refresh the tokens once per call. Both clients check the same installation, user and v1 endpoint. If the store temporarily could not write the new pair, both clients return `OAuthError::Storage`. After the store recovers, call `session.retry_save().await?` on a saved clone of the session. It retries the write without a new token exchange. Between processes, the application coordinates the refresh.

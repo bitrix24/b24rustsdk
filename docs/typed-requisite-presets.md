@@ -1,12 +1,12 @@
-# Шаблоны реквизитов в REST 3.0
+# Requisite presets in REST 3.0
 
-Включите Cargo feature `typed`. Для [чтения шаблонов](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html) нужны клиент REST v3, скоуп `crm` и право просматривать компании или контакты. Выберите `Owner::Company` или `Owner::Contact`. От типа владельца зависит только признак `is_default`. Один шаблон может быть основным для компаний и обычным для контактов.
+Enable the Cargo feature `typed`. [Reading presets](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html) requires a REST v3 client, the `crm` scope and permission to view companies or contacts. Select `Owner::Company` or `Owner::Contact`. Only the `is_default` flag depends on the owner type. One preset can be the default for companies and a regular one for contacts.
 
-## Получить шаблон или список
+## Get a preset or a list
 
-[preset_get](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-preset-get-rest-v3.html) принимает только положительный ID шаблона. SDK отправляет `{"id":7}` и читает `Preset` из `result.item`. Неактивный шаблон недоступен. При создании реквизита используйте `preset.id` в качестве `presetId`.
+[preset_get](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-preset-get-rest-v3.html) takes only a positive preset ID. The SDK sends `{"id":7}` and reads `Preset` from `result.item`. An inactive preset is not available. When creating a requisite, use `preset.id` as `presetId`.
 
-[preset_list](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-preset-list-rest-v3.html) возвращает все активные шаблоны из `result.items` за один вызов. С `ListParams::default()` клиент отправляет `{}`. Сервер сортирует по возрастанию `sort`, затем `id`. Можно задать `order` по одному или обоим ключам без повторов. SDK сохраняет приоритет ключей и передаёт направления `asc` и `desc` в нижнем регистре. Оставьте `filter`, `select` и `pagination` равными `None`, даже если хотите передать пустые значения.
+[preset_list](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-preset-list-rest-v3.html) returns all active presets from `result.items` in one call. With `ListParams::default()`, the client sends `{}`. The server sorts by ascending `sort`, then `id`. You can set `order` by one or both keys without repeats. The SDK preserves the key priority and sends the directions `asc` and `desc` in lowercase. Leave `filter`, `select` and `pagination` equal to `None`, even if you want to pass empty values.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -26,23 +26,23 @@ async fn contact_presets(client: &Client) -> Result<Vec<Preset>> {
 }
 ```
 
-## Разобрать состав полей
+## Parse the set of fields
 
-В списке у каждого шаблона есть `countryId`. В ответе на `preset_get` он может отсутствовать, тогда `country_id` равен `None`. SDK читает ID из чисел и десятичных строк. Вектор `fields` сохраняет порядок показа в карточке.
+In a list, each preset has `countryId`. In a `preset_get` response it may be absent, and then `country_id` is `None`. The SDK reads IDs from numbers and decimal strings. The `fields` vector preserves the display order in the requisite form.
 
-- `FieldKind::RequisiteField` даёт в `name` имя поля для создания и изменения реквизита.
-- `FieldKind::Address` обозначает адреса. У этого элемента `name` пустое.
-- `FieldKind::UserField` обозначает пользовательское поле.
-- `FieldKind::Unknown` обозначает вид, которого нет в этой версии SDK. Его название смотрите в `raw`.
+- `FieldKind::RequisiteField` gives in `name` the field name for creating and updating a requisite.
+- `FieldKind::Address` denotes addresses. The `name` of this entry is empty.
+- `FieldKind::UserField` denotes a user field.
+- `FieldKind::Unknown` denotes a kind that does not exist in this SDK version. See its name in `raw`.
 
-Пустой `title` означает стандартное название. Флаг `in_short_list` отвечает за показ в краткой форме. И у `Preset`, и у `PresetField` свойство `extra` содержит дополнительные поля, а `raw` сохраняет исходный JSON объекта. Не записывайте их в журнал.
+An empty `title` means the standard label. The `in_short_list` flag controls whether the field is shown in the short form. In both `Preset` and `PresetField`, the `extra` property contains additional fields, and `raw` keeps the original JSON of the object. Do not log them.
 
 ```rust
 use bitrix24::Id;
 use bitrix24::typed::crm::requisites::presets::{FieldKind, Preset};
 
 let preset: Preset = serde_json::from_str(r#"{
-    "id":"7", "name":"Пример", "isDefault":true, "sort":510,
+    "id":"7", "name":"Example", "isDefault":true, "sort":510,
     "fields":[
         {"name":"inn","kind":"requisiteField","title":"","inShortList":true,"sort":10},
         {"name":"","kind":"address","title":"","inShortList":false,"sort":20,"custom":true}
@@ -57,4 +57,4 @@ assert_eq!(preset.extra["revision"], 2);
 # Ok::<(), serde_json::Error>(())
 ```
 
-На REST v1 оба метода возвращают `Error::V1Unsupported` до отправки запроса. Недопустимые параметры дают `Error::Params`. При неверной форме ответа, пропуске обязательного поля или несовпадении ID шаблона с запросом SDK возвращает `Error::Protocol`. После HTTP 502 без кода API клиент может повторить чтение в пределах настроенного числа попыток.
+On REST v1, both methods return `Error::V1Unsupported` before sending a request. Invalid parameters give `Error::Params`. If the response shape is invalid, a required field is omitted or the preset ID does not match the request, the SDK returns `Error::Protocol`. After HTTP 502 without an API code, the client can retry a read within the configured number of attempts.

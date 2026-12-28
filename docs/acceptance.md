@@ -1,50 +1,50 @@
-# Проверка на выделенном тестовом портале
+# Checks on a dedicated test portal
 
-Прогоняйте только на выделенной CRM с отключёнными рассылками. Тестовые данные удаляются по подтверждённым ID, поиск по метке служит для сверки. Не повторяйте запись после потерянного ответа до проверки остатков. Для форм и журналов используйте отдельный временный вебхук. Не записывайте его в git, историю команд или логи.
+Run the checks only on a dedicated CRM with mailings turned off. Test data is deleted by confirmed IDs, and the search by marker is used for reconciliation. After a lost response, do not repeat a write until you have checked for leftovers. For forms and logs, use a separate temporary webhook. Do not write it to git, command history or logs.
 
-1. Соберите исполняемые файлы через `cargo build --locked --all-features --examples`. Подготовьте тестовый файл командой `python3 examples/acceptance/fixture.py`.
-2. Для `target/debug/examples/acceptance` передайте `B24_TEST_HOST` с точным именем тестового хоста и `B24_TEST_WEBHOOK_URL` с URL v1 через окружение процесса. Адрес v3 вычисляется из этого же вебхука. Сценарию `target/debug/examples/live` передайте тот же адрес через `B24_SPIKE_WEBHOOK_URL`. Запускайте бинарные файлы из корня репозитория.
-3. Сначала выполните чтение, затем последовательно сценарии записи. Вебхуку нужны права на краткие данные пользователей, CRM и задачи. Не запрашивайте права на изменение структуры организации для тестов чтения.
-4. После проверки остатков отзовите только временный вебхук и выполните `acceptance revoked`. Не используйте рабочие вебхуки. OAuth и события проверяются [отдельно на тестовом приложении](app-acceptance.md).
+1. Build the executables with `cargo build --locked --all-features --examples`. Prepare the test file with `python3 examples/acceptance/fixture.py`.
+2. For `target/debug/examples/acceptance`, pass `B24_TEST_HOST` with the exact name of the test host and `B24_TEST_WEBHOOK_URL` with the v1 endpoint through the process environment. The v3 endpoint is derived from the same webhook. For the `target/debug/examples/live` scenario, pass the same endpoint through `B24_SPIKE_WEBHOOK_URL`. Run the binaries from the repository root.
+3. Run the reads first, then the write scenarios one after another. The webhook needs permissions for brief user data (`user_brief`), CRM and tasks. Do not request permission to change the organization structure for read tests.
+4. After checking for leftovers, revoke only the temporary webhook and run `acceptance revoked`. Do not use production webhooks. OAuth and events are checked [separately on a test application](app-acceptance.md).
 
-| Команда в target/debug/examples | Проверка |
+| Command in target/debug/examples | Check |
 | --- | --- |
-| `acceptance probe` | Сравнение типизированного и универсального чтения текущего пользователя |
-| `acceptance catalog` | Сравнение `user.search` и `user.admin`, чтение `user.fields`, `crm.item.fields` и `crm.item.list` |
-| `acceptance pages` | Две страницы задач REST v3, порядок, отсутствие пересечений и ошибка валидации |
-| `live` | L1 и L2. 61 сделка, 1 контакт, batch, Pages, Scan в обе стороны, редактирование и удаление одной строки электронной почты, проверка очистки |
-| `acceptance contact` | L7. Создание и обновление тестового контакта v3, проверка сохранности имени, `crm.item.get/update` через v1, повторное чтение через v3 и удаление через v1 |
-| `acceptance files` | L5. Два неактивных шаблона DOCX для текущего пользователя, JSON/base64 и multipart с текстовыми полями для имени и base64. Чтение первого доступного нумератора, проверка содержимого, удаление и проверка списка |
-| `acceptance revoked` | Проверка отказа в доступе после удаления временной интеграции |
+| `acceptance probe` | Compares a typed and a generic read of the current user |
+| `acceptance catalog` | Compares `user.search` and `user.admin`, reads `user.fields`, `crm.item.fields` and `crm.item.list` |
+| `acceptance pages` | Two pages of REST v3 tasks, order, no overlap and a validation error |
+| `live` | L1 and L2. 61 deals, 1 contact, batch, Pages, Scan in both directions, update and delete of one email row, cleanup check |
+| `acceptance contact` | L7. Creates and updates a test v3 contact, checks that the name is preserved, `crm.item.get/update` through v1, reads again through v3 and deletes through v1 |
+| `acceptance files` | L5. Two inactive DOCX templates for the current user, JSON/base64 and multipart with text fields for the name and base64. Reads the first available numerator, checks the content, deletes and checks the list |
+| `acceptance revoked` | Checks that access is denied after the temporary integration is deleted |
 
-Для проверки одного варианта передайте `acceptance files json` или `acceptance files multipart-base64`. Диагностический вариант с двоичной частью `fields[file]` удалён: SDK отклоняет её для методов шаблонов до HTTP. Каждый запуск может создать запись. Скрипт [check_docx.py](../examples/acceptance/check_docx.py) сравнивает текст и подстановку в `word/document.xml`, если портал изменил архив. Он не проверяет вёрстку произвольного документа.
+To check a single variant, pass `acceptance files json` or `acceptance files multipart-base64`. The diagnostic variant with a binary `fields[file]` part was removed: the SDK rejects it for template methods before any HTTP request. Each run can create a record. The [check_docx.py](../examples/acceptance/check_docx.py) script compares the text and the substitution in `word/document.xml` if the portal changed the archive. It does not check the layout of an arbitrary document.
 
-Обычные тесты CI не выполняют обращения к порталу. Формат адреса v3 и загрузки проверяйте по [описанию REST v3](https://apidocs.bitrix24.ru/api-reference/rest-v3.html) и [контракту создания шаблона](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-add.html).
+Regular CI tests do not access the portal. Check the v3 endpoint format and uploads against the [REST v3 description](https://apidocs.bitrix24.com/api-reference/rest-v3.html) and the [template creation contract](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-add.html).
 
-## Область проверки
+## Scope of the checks
 
-Результаты ниже получены на сборках до 0.1.0, если версия не указана. Перед выпуском применимые сценарии повторяются на итоговом коммите.
+The results below were obtained on builds before 0.1.0 unless a version is given. Before a release, the applicable scenarios are repeated on the final commit.
 
 <a id="docx"></a>
 ### DOCX
 
-Проверены JSON с парой имени и base64 и multipart с текстовым полем base64. Обработчик шаблонов не читает отдельную двоичную часть, поэтому SDK кодирует байты сам через `TemplateFile::from_bytes`. Этот путь проверен в RU: текст и подстановка в скачанном DOCX совпали.
+JSON with a name and base64 pair and multipart with a base64 text field were checked. The template handler does not read a separate binary part, so the SDK encodes the bytes itself through `TemplateFile::from_bytes`. This path was checked in RU: the text and the substitution in the downloaded DOCX matched.
 
 <a id="oauth-ru"></a>
-### Приложение
+### Application
 
-В RU проверены обмен кода, продление сессии, восстановление после перезапуска и получение тестовых событий. Регистрация обработчиков `ONAPPUPDATE` и `ONAPPUNINSTALL` подтверждена через `event.get`. Доставку на локальном приложении проверить нельзя. У него нет версий, поэтому смена прав и сохранение не вызывают `ONAPPUPDATE`. Удалить такое приложение можно только вместе с интеграцией, и тогда `ONAPPUNINSTALL` не приходит: в двух прогонах за 100–120 секунд обработчик не получил ни одного запроса, а портал сразу отвечал на токен `application not found`. Живая доставка обоих событий остаётся открытой до прогона на приложении Маркета.
+Code exchange, session refresh, recovery after a restart and receipt of test events were checked in RU. Registration of the `ONAPPUPDATE` and `ONAPPUNINSTALL` handlers was confirmed through `event.get`. Delivery cannot be checked on a local application. It has no versions, so changing permissions and saving do not trigger `ONAPPUPDATE`. Such an application can be deleted only together with the integration, and then `ONAPPUNINSTALL` does not arrive: in two runs, the handler received no requests in 100–120 seconds, while the portal immediately answered the token with `application not found`. Live delivery of both events remains open until a run on a Market application.
 
 <a id="oauth-v3-ru"></a>
 ### REST v3
 
-В RU проверено чтение через OAuth и пакет v3 с токеном в заголовке `Authorization: Bearer`. Через вебхук проверены пакеты v3 из чтений и записей и пакет из 50 команд. Пакет, в котором после `crm.contact.add` шла некорректная команда, вернул HTTP 400 без результатов команд, но контакт был создан: портал не откатывает пакет. Пакеты из 51, 100 и 101 чтения портал принял, ограничение SDK в 50 команд консервативное. В Global на финальной приёмке 0.1.0 20 декабря 2026 года через OAuth прошли `crm.deal.list` и пакет v3.
+A read through OAuth and a v3 batch with the token in the `Authorization: Bearer` header were checked in RU. v3 batches of reads and writes and a batch of 50 commands were checked through a webhook. A batch in which an invalid command followed `crm.contact.add` returned HTTP 400 without command results, but the contact was created: the portal does not roll back the batch. The portal accepted batches of 51, 100 and 101 reads, so the SDK limit of 50 commands is conservative. In Global, `crm.deal.list` and a v3 batch succeeded over OAuth in the final acceptance run of 0.1.0 on December 20, 2026.
 
 <a id="crm-ru-wave7"></a>
 ### CRM
 
-Проверялись реквизиты, счета и адреса. Для связей, шаблонов реквизитов и их полей доступны локальные тесты.
+Requisites, bank details and addresses were checked. For links, requisite presets and their fields, local tests are available.
 
-23 декабря 2026 года в RU на пакете 0.1.0 из crates.io проверен [поиск лидов по маске города](typed-leads.md#найти-лиды-по-части-адреса). На десяти тестовых лидах сверены точные ID, регистр, `%`, `_`, экранирование и пять отказов HTTP 400, каждый после одного запроса. Вебхук принадлежал администратору.
+On December 23, 2026, the [search for leads by a city mask](typed-leads.md#find-leads-by-part-of-an-address) was checked in RU on the 0.1.0 package from crates.io. On ten test leads, the check verified exact IDs, letter case, `%`, `_`, escaping and five HTTP 400 refusals, each after one request. The webhook belonged to an administrator.
 
-24 декабря 2026 года на том же портале проверено, что поиск не возвращает лиды, недоступные пользователю. Маске `Бор%` соответствовали три тестовых лида. Администратор получил через SDK все три, а сотрудник с правом читать только свои лиды получил два своих. На `crm.lead.get` с ID чужого лида портал ответил HTTP 400 `BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTION`. Сотрудник отправлял поиск с тем же телом запроса, но из сессии браузера, а не через SDK.
+On December 24, 2026, a check on the same portal showed that the search does not return leads the user cannot access. Three test leads matched a mask made of a Cyrillic city prefix and `%`. The administrator received all three through the SDK, and an employee with permission to read only their own leads received their own two. For `crm.lead.get` with the ID of someone else's lead, the portal answered HTTP 400 `BITRIX_REST_V3_EXCEPTION_ENTITYNOTFOUNDEXCEPTION`. The employee sent the search with the same request body, but from a browser session and not through the SDK.

@@ -1,16 +1,16 @@
-# Поиск и регистрация компании по ИНН в REST 3.0
+# Find and register a company by INN in REST 3.0
 
-Включите Cargo feature `typed` и используйте `client.crm().registration()`. Нужен скоуп `crm`. Клиент v1 вернёт `Error::V1Unsupported` до отправки запроса.
+Enable the Cargo feature `typed` and use `client.crm().registration()`. The `crm` scope is required. A v1 client returns `Error::V1Unsupported` before sending a request.
 
-| Метод и официальный контракт | Когда вызывать | Права на компании |
+| Method and official contract | When to call | Permissions on companies |
 | --- | --- | --- |
-| [`lookup(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-requisite-lookup-rest-v3.html) | Посмотреть данные справочника и доступные совпадения без записи | Просмотр |
-| [`company_add_by_inn(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-company-add-by-inn-rest-v3.html) | Найти компанию или создать её вместе с реквизитом и, если возможно, юридическим адресом | Просмотр, добавление и изменение |
-| [`requisite_add_by_inn(company_id, &params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-company-requisite-add-by-inn-rest-v3.html) | Заполнить реквизит выбранной компании. Для контактов метод недоступен | Изменение этой компании |
+| [`lookup(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-requisite-lookup-rest-v3.html) | View the directory data and the accessible matches without writing | View |
+| [`company_add_by_inn(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-company-add-by-inn-rest-v3.html) | Find a company or create it together with a requisite and, if possible, a legal address | View, add and update |
+| [`requisite_add_by_inn(company_id, &params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-company-requisite-add-by-inn-rest-v3.html) | Fill in a requisite of the selected company. The method is not available for contacts | Update this company |
 
-## Проверить данные до записи
+## Check the data before writing
 
-Поиск работает только для России. Передайте ИНН строкой, чтобы сохранить ведущие нули. SDK убирает внешние пробелы и проверяет формат — 10 цифр ASCII для организации или 12 для ИП. Контрольную сумму SDK не проверяет. В примере ИНН вымышлен.
+The lookup works only for Russia. Pass the INN (Russian taxpayer identification number) as a string to keep leading zeros. The SDK trims outer spaces and checks the format: 10 ASCII digits for an organization or 12 for an individual entrepreneur. The SDK does not verify the checksum. The INN in the example is fictitious.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -26,17 +26,17 @@ params.preset_id = Some(Id(4));
 assert_eq!(params.inn, "0000000001");
 ```
 
-Все параметры передаются в корне JSON. Обязателен `inn`, а для добавления реквизита также нужен положительный `companyId`. Необязательный `presetId` должен быть положительным. В `extra` можно передать дополнительные параметры, включая `null`. Ключи `inn`, `presetId`, `companyId`, `fields` и `auth` зарезервированы. Нарушение этих условий даст `Error::Params` до HTTP.
+All parameters are passed at the JSON root. `inn` is required, and adding a requisite also requires a positive `companyId`. The optional `presetId` must be positive. In `extra` you can pass additional parameters, including `null`. The keys `inn`, `presetId`, `companyId`, `fields` and `auth` are reserved. Violating these conditions gives `Error::Params` before any HTTP request.
 
-Если пропустить `preset_id`, портал использует шаблон компании по умолчанию. Для обращения к справочнику шаблон должен быть включён и относиться к РФ. Страну, доступность шаблона и тариф проверяет портал. Для другой страны возможна ошибка `DIRECTORY_COUNTRY_NOT_SUPPORTED`. Справочник может подобрать другой шаблон по типу организации. Смотрите фактический `LookupItem.preset_id`.
+If you omit `preset_id`, the portal uses the default company preset. To query the directory, the preset must be enabled and belong to Russia. The portal checks the country, whether the preset is available, and the Bitrix24 subscription plan. For another country, the error `DIRECTORY_COUNTRY_NOT_SUPPORTED` is possible. The directory can choose another preset by the type of organization. See the actual `LookupItem.preset_id`.
 
-В `result.item` обязательны название `title`, `presetId`, объект `requisite`, поле `address` и массив `existingCompaniesId`. Внутри `requisite` справочник возвращает только заполненные поля выбранного шаблона. Если ключ пропущен, соответствующее поле получает `None`. Явный `null` у известного поля, например `inn`, `presetId` или `directorName`, даёт `Error::Protocol`. Дополнительные поля сохраняются в `requisite.raw`, включая `null`.
+In `result.item`, the name `title`, `presetId`, the `requisite` object, the `address` field and the `existingCompaniesId` array are required. Inside `requisite`, the directory returns only the populated fields of the selected preset. If a key is omitted, the corresponding field gets `None`. An explicit `null` in a known field, for example `inn`, `presetId` or `directorName`, gives `Error::Protocol`. Additional fields are kept in `requisite.raw`, including `null`.
 
-Юридический адрес имеет `typeId = 6`, незаполненные строки приходят пустыми. При отсутствии адреса портал возвращает `address: null`. Отсутствие самого ключа даст `Error::Protocol`.
+A legal address has `typeId = 6`, unpopulated strings arrive empty. If there is no address, the portal returns `address: null`. If the key itself is missing, the result is `Error::Protocol`.
 
-`existing_companies_id` содержит только видимые компании в порядке возрастания ID. Пустой список не исключает скрытого совпадения. В таком случае попытка создать компанию может вернуть `COMPANY_EXISTS_NOT_ACCESSIBLE`.
+`existing_companies_id` contains only visible companies in ascending ID order. An empty list does not rule out a hidden match. In that case, an attempt to create the company can return `COMPANY_EXISTS_NOT_ACCESSIBLE`.
 
-## Выбрать одну операцию записи
+## Choose one write operation
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -53,13 +53,13 @@ async fn register(client: &Client, params: &InnParams, company: Option<Id>)
 }
 ```
 
-Оба метода читают `result` напрямую. Поля `id`, `requisiteId`, `created` и `addressCreated` обязательны.
+Both methods read `result` directly. The fields `id`, `requisiteId`, `created` and `addressCreated` are required.
 
-- При регистрации компании `id` относится к компании, `requisite_id` содержит ID реквизита. Если совпадений несколько, портал вернёт доступную компанию с наименьшим ID. При этом он пропустит проверку шаблона и обращение к справочнику, оба флага будут `false`.
-- При добавлении реквизита `id` относится к реквизиту, а `requisiteId` всегда равен `null` (`None`). Портал проверяет совпадения только в указанной компании. Он может добавить адрес к прежнему реквизиту, тогда `created == false` и `address_created == true`.
+- When registering a company, `id` refers to the company, and `requisite_id` contains the requisite ID. If there are several matches, the portal returns the accessible company with the lowest ID. In this case it skips the preset check and the directory query, and both flags are `false`.
+- When adding a requisite, `id` refers to the requisite, and `requisiteId` is always `null` (`None`). The portal checks for matches only in the specified company. It can add an address to the existing requisite, in which case `created == false` and `address_created == true`.
 
-После HTTP 502 без кода REST клиент может повторить поиск по своей политике повторов. Обе записи в этом случае требуют проверки сохранённых данных перед ручным повтором.
+After HTTP 502 without a REST code, the client can retry the lookup under its retry policy. In this case, both writes require a check of the saved data before a manual retry.
 
-При `PARTIALLY_APPLIED` часть изменений уже сохранена. Функция `bitrix24::typed::crm::registration::partial_company_id(&error)` читает ID компании из `error.details.companyId`. Если ID отсутствует или некорректен, функция вернёт `None`. Проверьте компанию и реквизит. При необходимости вызовите `requisite_add_by_inn` с этим ID и прежним ИНН. SDK не выполняет автоматически команду из `completeWith`.
+With `PARTIALLY_APPLIED`, some of the changes are already saved. The function `bitrix24::typed::crm::registration::partial_company_id(&error)` reads the company ID from `error.details.companyId`. If the ID is missing or invalid, the function returns `None`. Check the company and the requisite. If necessary, call `requisite_add_by_inn` with this ID and the same INN. The SDK does not automatically execute the command from `completeWith`.
 
-Исходный JSON доступен в `raw` у результата, реквизита и адреса. В ошибке портал может вернуть персональные данные. Не пишите в журнал ИНН, содержимое `raw` и `ApiError.raw_body`.
+The original JSON is available in `raw` of the result, the requisite and the address. The portal can return personal data in an error. Do not log the INN, the contents of `raw` or `ApiError.raw_body`.

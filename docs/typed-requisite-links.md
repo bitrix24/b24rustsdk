@@ -1,22 +1,22 @@
-# Связи реквизитов с объектами CRM в REST v1
+# Links between requisites and CRM objects in REST v1
 
-Включите возможность `typed` и используйте `client.requisite_links()` с клиентом REST v1 и скоупом `crm`. Типы доступны в `bitrix24::typed::requisite_links`. Для чтения и изменения нужны соответствующие права на объект CRM.
+Enable the `typed` feature and use `client.requisite_links()` with a REST v1 client and the `crm` scope. The types are available in `bitrix24::typed::requisite_links`. Reading and changing links require the corresponding permissions on the CRM object.
 
-Эта группа нужна для совместимости. В справочнике Битрикс24 пометка **DEPRECATED** есть у `fields`, `get` и `register`. Для новых интеграций со сделками используйте [выбор реквизитов в REST v3](typed-requisite-selection.md). Для предложений и смарт-процессов выбор реквизита моей компании остаётся доступен через REST v1.
+This group exists for compatibility. In the Bitrix24 reference, `fields`, `get` and `register` are marked **DEPRECATED**. For new integrations with deals, use [requisite selection in REST v3](typed-requisite-selection.md). For quotes and smart processes, selecting the requisite of "my company" remains available through REST v1.
 
-| Вызов SDK | Параметры REST v1 | Результат |
+| SDK call | REST v1 parameters | Result |
 | --- | --- | --- |
-| [`fields()`](https://apidocs.bitrix24.ru/api-reference/crm/requisites/links/crm-requisite-link-fields.html) | Пустой объект | `Fields` по кодам полей из `result` |
-| [`get(key)`](https://apidocs.bitrix24.ru/api-reference/crm/requisites/links/crm-requisite-link-get.html) | `entityTypeId`, `entityId` | `GetResult::Link` с полной строкой или `GetResult::False` |
-| [`list(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/requisites/links/crm-requisite-link-list.html) | Необязательные `select`, `filter`, `order`, `start` | `ListResult` с массивом `links` и внешними `next`, `total` |
-| [`register(key, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/requisites/links/crm-requisite-link-register.html) | Все шесть полей внутри `fields`, коды в верхнем регистре | `bool` |
-| [`unregister(key)`](https://apidocs.bitrix24.ru/api-reference/crm/requisites/links/crm-requisite-link-unregister.html) | `entityTypeId`, `entityId` | `bool` |
+| [`fields()`](https://apidocs.bitrix24.com/api-reference/crm/requisites/links/crm-requisite-link-fields.html) | Empty object | `Fields` by field codes from `result` |
+| [`get(key)`](https://apidocs.bitrix24.com/api-reference/crm/requisites/links/crm-requisite-link-get.html) | `entityTypeId`, `entityId` | `GetResult::Link` with a full row or `GetResult::False` |
+| [`list(&params)`](https://apidocs.bitrix24.com/api-reference/crm/requisites/links/crm-requisite-link-list.html) | Optional `select`, `filter`, `order`, `start` | `ListResult` with the `links` array and the outer `next`, `total` |
+| [`register(key, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/requisites/links/crm-requisite-link-register.html) | All six fields inside `fields`, uppercase codes | `bool` |
+| [`unregister(key)`](https://apidocs.bitrix24.com/api-reference/crm/requisites/links/crm-requisite-link-unregister.html) | `entityTypeId`, `entityId` | `bool` |
 
-## Как прочитать связь
+## How to read a link
 
-В `LinkKey` укажите тип и положительный ID самого объекта CRM. Поддерживаются сделка (2), старый счёт (`LEGACY_INVOICE`, 5), предложение (7), новый счёт (31) и смарт-процессы. Возьмите `entityTypeId` из [crm.type.list](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-list.html). Для смарт-процесса SDK проверяет [диапазоны типов](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-add.html) от 128 до 191 включительно и чётные значения от 1030.
+In `LinkKey`, specify the type and positive ID of the CRM object itself. Supported types are deal (2), old-style invoice (`LEGACY_INVOICE`, 5), quote (7), new invoice (31) and smart processes. Take `entityTypeId` from [crm.type.list](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-list.html). For a smart process, the SDK checks the [type ranges](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-add.html): 128 to 191 inclusive, and even values from 1030.
 
-Примеры выполняются на локальном HTTP-сервере с синтетическими ответами.
+The examples run on a local HTTP server with synthetic responses.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -42,7 +42,7 @@ match links.get(key).await? {
         assert_eq!(link.requisite_id, Some(Id(60)));
         assert_eq!(link.bank_detail_id, Some(Id(0)));
     }
-    GetResult::False => return Err(bitrix24::Error::Params("Проверьте ключ объекта".into())),
+    GetResult::False => return Err(bitrix24::Error::Params("Check the object key".into())),
 }
 let page = links.list(&ListParams::for_key(key)?).await?;
 assert_eq!(page.links.len(), 1);
@@ -51,21 +51,21 @@ assert!(page.links[0].key() == Some(key));
 # }
 ```
 
-Портал может вернуть HTTP 200 и `result: false` при недопустимых параметрах. SDK сохраняет этот ответ отдельным вариантом. Ошибка HTTP 400 с пустым кодом и описанием `Not found` остаётся `Error::Api`. Строка с четырьмя нулями означает, что реквизиты не выбраны. Пустой список даёт пустой `links`.
+The portal can return HTTP 200 and `result: false` for invalid parameters. The SDK keeps this response as a separate variant. An HTTP 400 error with an empty code and the description `Not found` remains `Error::Api`. A row with four zeros means that no requisites are selected. An empty list gives empty `links`.
 
-Полная строка содержит оба компонента ключа и четыре ID выбора. SDK принимает числа и десятичные строки. Ноль сохраняется как `Some(Id(0))`. Пропущенные в проекции поля дают `None`, а `key()` доступен только при наличии обеих частей ключа. Исходный JSON записи и описания поля доступен в `raw`. Не записывайте его в журнал.
+A full row contains both key components and four selection IDs. The SDK accepts numbers and decimal strings. Zero is preserved as `Some(Id(0))`. Fields omitted from a projection give `None`, and `key()` is available only when both parts of the key are present. The original JSON of a record and of a field description is available in `raw`. Do not log it.
 
-## Как отобрать связи
+## How to filter links
 
-Для точной выборки используйте `ListParams::for_key`. Портал учитывает для проверки прав точные ключи `ENTITY_TYPE_ID` и `ENTITY_ID`, в том числе с префиксом `=`. Неизвестное условие сервер может проигнорировать. SDK проверяет имена полей, форму значений и согласованность точных условий до отправки.
+For an exact query, use `ListParams::for_key`. To check permissions, the portal takes into account the exact keys `ENTITY_TYPE_ID` and `ENTITY_ID`, including those with the `=` prefix. The server can ignore an unknown condition. The SDK checks field names, the shape of the values and the consistency of exact conditions before sending.
 
-Пустой или пропущенный `select` выбирает все поля. Для проекции перечислите нужные коды. В фильтре допустимы коды `ENTITY_TYPE_ID`, `ENTITY_ID`, `REQUISITE_ID`, `BANK_DETAIL_ID`, `MC_REQUISITE_ID`, `MC_BANK_DETAIL_ID`. Для `@` и `!@` передайте непустой массив, для `=`, `!=`, `!`, `>`, `>=`, `<`, `<=` или условия без префикса — одно число или десятичную строку. Сортировку задаёт `Order` в порядке приоритета.
+An empty or omitted `select` selects all fields. For a projection, list the codes you need. A filter accepts the codes `ENTITY_TYPE_ID`, `ENTITY_ID`, `REQUISITE_ID`, `BANK_DETAIL_ID`, `MC_REQUISITE_ID`, `MC_BANK_DETAIL_ID`. For `@` and `!@`, pass a nonempty array. For `=`, `!=`, `!`, `>`, `>=`, `<`, `<=` or a condition without a prefix, pass one number or decimal string. `Order` sets the sorting in order of priority.
 
-Страница содержит до 50 строк. Если есть `next`, передайте его в `start` после проверки через `i64::try_from`. Отрицательный `start` запрашивает первую страницу без подсчёта `total`. SDK проверяет выбранные поля и сверяет с фильтром все полученные ID. Если для проверки нужны оба компонента ключа, включите их в `select`.
+A page contains up to 50 rows. If `next` is present, pass it in `start` after a check with `i64::try_from`. A negative `start` requests the first page without counting `total`. The SDK checks the selected fields and compares all received IDs with the filter. If the check needs both key components, include them in `select`.
 
-## Как заменить или удалить связь
+## How to replace or delete a link
 
-**Повторный вызов `register` заменяет выбор сразу для обеих сторон.** Передавайте также значения, которые надо сохранить. Банковский реквизит допустим только при ненулевом реквизите той же стороны. Портал проверяет принадлежность реквизитов клиенту и моей компании, а также принадлежность банковских реквизитов. Чтобы снять оба выбора, передайте `LinkFields::default()`. Это отправит четыре нуля. Для удаления самой связи вызовите `unregister`.
+**A repeated `register` call replaces the selection for both parties at once.** Also pass the values that must be kept. A bank detail is allowed only with a nonzero requisite of the same party. The portal checks that the requisites belong to the client and to "my company", and checks the ownership of the bank details. To clear both selections, pass `LinkFields::default()`. This sends four zeros. To delete the link itself, call `unregister`.
 
 ```rust
 use bitrix24::{Client, Id, Result};
@@ -95,6 +95,6 @@ assert!(registered);
 # }
 ```
 
-Запись сохраняет явный `false`. Проверяйте его перед продолжением работы. При неверной версии клиента SDK возвращает `Error::V3Unsupported`, при ошибках параметров — `Error::Params` до HTTP. Противоречивые ID и неверные формы ответа приводят к `Error::Protocol`.
+Write methods return an explicit `false` from the server as is. Check it before you continue. With the wrong client version, the SDK returns `Error::V3Unsupported`. For parameter errors, it returns `Error::Params` before any HTTP request. Contradictory IDs and invalid response shapes cause `Error::Protocol`.
 
-После неоднозначного сбоя клиент может повторить `fields`, `get` и `list`. Для `register` и `unregister` действуют обычные правила записи. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах настроенного лимита. После обрыва связи сначала сверьте результат через `get` или `list`.
+After an ambiguous failure, the client can retry `fields`, `get` and `list`. The usual write rules apply to `register` and `unregister`. An explicit `QUERY_LIMIT_EXCEEDED` rejection allows a retry within the configured limit. After a dropped connection, first check the result with `get` or `list`.

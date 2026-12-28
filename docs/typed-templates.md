@@ -1,21 +1,21 @@
-# Шаблоны документов CRM в REST v1
+# CRM document templates in REST v1
 
-Включите Cargo feature `typed`. Методы доступны через `client.templates()`, типы находятся в `bitrix24::typed::templates`. Нужны адрес REST v1, скоуп `crm` и права на изменение шаблонов генератора документов. Для работы с конкретным шаблоном нужны права на него. Для вычисления полей также нужен доступ к исходному элементу CRM. На адресе REST v3 SDK возвращает `Error::V3Unsupported` до отправки запроса.
+Enable the `typed` Cargo feature. The methods are available through `client.templates()`, the types are in `bitrix24::typed::templates`. You need a REST v1 endpoint, the `crm` scope and permission to modify document generator templates. To work with a specific template, you need permissions for it. Computing fields also requires access to the source CRM item. On a REST v3 endpoint, the SDK returns `Error::V3Unsupported` before sending the request.
 
-## Методы
+## Methods
 
-В таблице приведены ключи JSON и успешный результат внутри `bitrix24::Result`. Ссылки ведут в официальный справочник.
+The table lists the JSON keys and the successful result inside `bitrix24::Result`. The links lead to the official reference.
 
-| Вызов SDK | Метод REST v1 | Запрос | Ответ |
+| SDK call | REST v1 method | Request | Response |
 | --- | --- | --- | --- |
-| `get(id)` | [crm.documentgenerator.template.get](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-get.html) | `id` | `Template` из `result.template` |
-| `list(&params)` | [crm.documentgenerator.template.list](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-list.html) | Необязательные `select`, `filter`, `order`, `start` | `ListResult` из `result.templates` и внешних `next`, `total` |
-| `fields(&params)` | [crm.documentgenerator.template.getfields](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-get-fields.html) | `id`, числовой `entityTypeId`, необязательные `entityId` и `values` | `Fields` с вычисленными значениями из `result.templateFields` |
-| `add(&fields)` | [crm.documentgenerator.template.add](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-add.html) | `fields` с именем, файлом, нумератором, регионом и привязками | Созданный `Template` из `result.template` |
-| `update(id, &fields)` | [crm.documentgenerator.template.update](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-update.html) | `id`, объект `fields` с изменениями | Сохранённый `Template` из `result.template` |
-| `delete(id)` | [crm.documentgenerator.template.delete](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-delete.html) | `id` | `()` только при явном `"result": null` |
+| `get(id)` | [crm.documentgenerator.template.get](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-get.html) | `id` | `Template` from `result.template` |
+| `list(&params)` | [crm.documentgenerator.template.list](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-list.html) | Optional `select`, `filter`, `order`, `start` | `ListResult` from `result.templates` and the outer `next`, `total` |
+| `fields(&params)` | [crm.documentgenerator.template.getfields](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-get-fields.html) | `id`, numeric `entityTypeId`, optional `entityId` and `values` | `Fields` with computed values from `result.templateFields` |
+| `add(&fields)` | [crm.documentgenerator.template.add](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-add.html) | `fields` with the name, file, numerator, region and bindings | Created `Template` from `result.template` |
+| `update(id, &fields)` | [crm.documentgenerator.template.update](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-update.html) | `id`, `fields` object with the changes | Saved `Template` from `result.template` |
+| `delete(id)` | [crm.documentgenerator.template.delete](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-delete.html) | `id` | `()` only for an explicit `"result": null` |
 
-## Чтение
+## Reading
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -37,16 +37,16 @@ async fn for_deal(client: &Client, template: Id, deal: Id) -> Result<Fields> {
 }
 ```
 
-- В `result.templates` ключом служит строковый ID. SDK возвращает `Vec<(Id, Template)>` в порядке ответа. Ключ сохраняется отдельно, даже если `select` исключил поле `id`. Нулевой ключ, повторяющиеся ID и несовпадение с указанным в записи ID приводят к `Error::Protocol`. Пустая страница допускает `[]` и `{}`. Непустой массив отклоняется.
-- На странице до 50 записей. Передавайте смещение `next` в `start`, если оно есть. Нулевой счётчик сохраняется как `Some(0)`. Приоритет сортировки задаёт последовательность полей в `Order`. Для фильтра по привязкам используйте ключ `entityTypeId` или `=entityTypeId`.
-- Коды привязок шаблона хранятся строками. Встречаются `"2"`, `"2_category_0"`, `"177_1"` и имена провайдеров. В списке `users` приходит массивом кодов (`Users::Codes`), в отдельной записи — объектом (`Users::ByCode`). Оба поля можно запросить явно в `select`.
-- `fields` вычисляет значения для выбранного типа CRM. Объект `values` передаёт подстановки без изменения элемента. В `Fields.fields` ключом служит код поля. `TemplateField.value` может содержать строку или массив вариантов с логическим признаком `selected`.
-- Пропуск и JSON `null` в необязательных полях дают `None`. Исходный JSON доступен в `Template.raw` и `TemplateField.raw`. В ответах `get`, `add` и `update` требуется положительный ID. При обращении по ID ответ должен ему соответствовать.
-- Не журналируйте `raw`, содержимое файла, вычисленные поля и ссылки `download`, `downloadMachine`. Ссылки могут содержать параметры авторизации. SDK не скачивает файл автоматически.
+- In `result.templates`, the key is a string ID. The SDK returns `Vec<(Id, Template)>` in response order. The key is kept separately, even if `select` excluded the `id` field. A zero key, duplicate IDs and a mismatch with the ID in the record lead to `Error::Protocol`. An empty page may be `[]` or `{}`. A non-empty array is rejected.
+- A page holds up to 50 records. Pass the `next` offset in `start` if it is present. A zero counter is preserved as `Some(0)`. The sequence of fields in `Order` sets the sort priority. To filter by bindings, use the `entityTypeId` or `=entityTypeId` key.
+- Template binding codes are stored as strings. They include `"2"`, `"2_category_0"`, `"177_1"` and provider names. In a list, `users` arrives as an array of codes (`Users::Codes`), in a single record as an object (`Users::ByCode`). You can request both fields explicitly in `select`.
+- `fields` computes values for the selected CRM type. The `values` object passes substitutions without changing the item. In `Fields.fields`, the key is the field code. `TemplateField.value` can contain a string or an array of options with a boolean `selected`.
+- A missing value and JSON `null` in optional fields give `None`. The original JSON is available in `Template.raw` and `TemplateField.raw`. The `get`, `add` and `update` responses require a positive ID. When you access a template by ID, the response must match it.
+- Do not log `raw`, the file content, computed fields or the `download` and `downloadMachine` links. The links may contain authorization parameters. The SDK does not download the file automatically.
 
-## Создание через JSON и частичное обновление
+## Create through JSON and update partially
 
-Следующий пример создаёт неактивный шаблон для одного пользователя. `TemplateFile::from_bytes` принимает имя и байты DOCX и кодирует их в стандартный base64 с выравниванием. SDK отправит их как `fields.file = [имя, base64]` — этот формат подтверждён на портале. Как и `Upload::base64_file`, метод возвращает `Error::Params` без запроса, если байты пусты, имя пустое или содержит управляющие символы, а также если имя и закодированное содержимое превышают 16 МиБ — лимит `Upload` по умолчанию. Готовую строку base64 без префикса data URL по-прежнему принимает `TemplateFile::new`.
+The following example creates an inactive template for one user. `TemplateFile::from_bytes` takes the name and bytes of a DOCX and encodes them as standard padded base64. The SDK sends them as `fields.file = [name, base64]`. This format is confirmed on a portal. Like `Upload::base64_file`, the method returns `Error::Params` without a request if the bytes are empty, if the name is empty or contains control characters, or if the name and encoded content exceed 16 MiB, the default `Upload` limit. `TemplateFile::new` still accepts a ready base64 string without a data URL prefix.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -54,7 +54,7 @@ use bitrix24::typed::templates::{Template, TemplateFields, TemplateFile, YesNo};
 
 async fn add(client: &Client, numerator: Id, user: Id, docx: &[u8]) -> Result<Template> {
     let file = TemplateFile::from_bytes("example.docx", docx)?;
-    let mut fields = TemplateFields::new("Пробный договор", file, numerator, "ru", vec!["2".into()]);
+    let mut fields = TemplateFields::new("Trial contract", file, numerator, "ru", vec!["2".into()]);
     fields.users = Some(vec![format!("U{user}")]);
     fields.active = Some(YesNo::No);
     client.templates().add(&fields).await
@@ -70,7 +70,7 @@ async fn replace_file(client: &Client, id: Id, docx: &[u8]) -> Result<Template> 
 
 async fn rename(client: &Client, id: Id) -> Result<Template> {
     let patch = TemplateFields {
-        name: Some("Договор поставки".into()),
+        name: Some("Delivery contract".into()),
         timezone: Some(None),
         ..Default::default()
     };
@@ -78,11 +78,11 @@ async fn rename(client: &Client, id: Id) -> Result<Template> {
 }
 ```
 
-При обновлении `None` пропускает поле, поэтому для переименования повторно отправлять файл не нужно. Для `timezone` и `title_pattern` значение `Some(None)` отправляет JSON `null` и сбрасывает настройку. `Some(Some(value))` передаёт строку. Списки `users` и `entityTypeId` заменяют привязки, если после обработки сервером остаются допустимые значения. Пустой список привязки не очищает.
+On update, `None` omits the field, so you do not need to send the file again to rename a template. For `timezone` and `title_pattern`, the value `Some(None)` sends JSON `null` and resets the setting. `Some(Some(value))` sends a string. The `users` and `entityTypeId` lists replace the bindings if valid values remain after server processing. An empty list does not clear the bindings.
 
-## Загрузка через multipart
+## Upload through multipart
 
-С дополнительной Cargo feature `multipart` методы `add_multipart` и `update_multipart` принимают обычный `bitrix24::Upload`. В форму передавайте только поля `fields[...]`. Метод `update_multipart(id, form)` добавляет верхнеуровневый `id` сам. Оба метода отклоняют посторонние верхнеуровневые ключи и двоичные части `Upload::file` до HTTP. Сервер читает `fields[file]` только как пару имени и base64 и отвечает HTTP 400 на двоичную часть, поэтому общий `call_multipart` тоже отклоняет `Upload::file` для `crm.documentgenerator.template.add` и `crm.documentgenerator.template.update`. Для других методов, например `disk.*`, двоичные части передаются как прежде. Для передачи DOCX используйте `base64_file`, который создаёт два текстовых поля `fields[file][0]` и `fields[file][1]`. Кодирование выполняет `Upload`. См. [проверку форматов загрузки](acceptance.md) и [пример с обоими форматами](../examples/acceptance/files.rs).
+With the additional `multipart` Cargo feature, the `add_multipart` and `update_multipart` methods accept a regular `bitrix24::Upload`. Pass only `fields[...]` fields in the form. The `update_multipart(id, form)` method adds the top-level `id` itself. Both methods reject extraneous top-level keys and binary `Upload::file` parts before any HTTP request. The server reads `fields[file]` only as a name and base64 pair and responds with HTTP 400 to a binary part, so the general `call_multipart` also rejects `Upload::file` for `crm.documentgenerator.template.add` and `crm.documentgenerator.template.update`. For other methods, such as `disk.*`, binary parts are sent as before. To send a DOCX, use `base64_file`, which creates two text fields, `fields[file][0]` and `fields[file][1]`. `Upload` does the encoding. See the [upload format check](acceptance.md) and the [example with both formats](../examples/acceptance/files.rs).
 
 ```no_run
 # #[cfg(feature = "multipart")]
@@ -90,7 +90,7 @@ async fn upload(client: &bitrix24::Client, bytes: Vec<u8>, numerator: bitrix24::
     -> bitrix24::Result<bitrix24::typed::templates::Template>
 {
     let form = bitrix24::Upload::new()
-        .field("fields[name]", "Пробный договор")
+        .field("fields[name]", "Trial contract")
         .field("fields[active]", "N")
         .field("fields[region]", "ru")
         .field("fields[numeratorId]", numerator.to_string())
@@ -101,8 +101,8 @@ async fn upload(client: &bitrix24::Client, bytes: Vec<u8>, numerator: bitrix24::
 }
 ```
 
-## Удаление и повторы
+## Deletion and retries
 
-Если у шаблона есть документы, сервер сохраняет запись с `isDeleted = "Y"` и удаляет файл. Такой шаблон может вернуться из `get`. По умолчанию `list` исключает удалённые записи. Если связанных документов нет, сервер удаляет шаблон физически. Отсутствие ключа `result`, значения `false`, `true`, `[]` и `{}` не подтверждают удаление в этом интерфейсе.
+If the template has documents, the server keeps the record with `isDeleted = "Y"` and deletes the file. `get` may return such a template. By default, `list` excludes deleted records. If there are no related documents, the server deletes the template physically. A missing `result` key and the values `false`, `true`, `[]` and `{}` do not confirm deletion in this interface.
 
-Чтения `get`, `list` и `fields` используют `CallOptions::idempotent()`. После обрыва соединения или HTTP 502 без кода REST записи не повторяются. SDK не меняет формат загрузки при ошибке. В пределах бюджета попыток возможен повтор после явного `QUERY_LIMIT_EXCEEDED` или обновления OAuth при `401 expired_token`. При неопределённом результате создания проверьте список по уникальному имени до ручного повтора.
+The `get`, `list` and `fields` reads use `CallOptions::idempotent()`. After a dropped connection or HTTP 502 without a REST code, writes are not retried. The SDK does not change the upload format on an error. Within the attempt budget, a retry is possible after an explicit `QUERY_LIMIT_EXCEEDED` or an OAuth refresh on `401 expired_token`. If the outcome of a creation is uncertain, check the list by a unique name before a manual retry.

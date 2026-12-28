@@ -1,19 +1,19 @@
-# Адреса реквизитов и лидов в REST v1
+# Requisite and lead addresses in REST v1
 
-Включите Cargo feature `typed`. Вызовы `client.addresses()` используют REST v1 и скоуп `crm`. Типы находятся в `bitrix24::typed::addresses`. Битрикс24 помечает [группу методов адресов](https://apidocs.bitrix24.ru/api-reference/crm/requisites/addresses/index.html) и справочник типов как `DEPRECATED`. Клиент REST v3 возвращает `Error::V3Unsupported` до проверки параметров и отправки запроса.
+Enable the Cargo feature `typed`. `client.addresses()` calls use REST v1 and the `crm` scope. The types are in `bitrix24::typed::addresses`. Bitrix24 marks the [address method group](https://apidocs.bitrix24.com/api-reference/crm/requisites/addresses/index.html) and the address type dictionary as `DEPRECATED`. A REST v3 client returns `Error::V3Unsupported` before it checks the parameters or sends a request.
 
-| Вызов SDK | Метод и параметры | Что возвращает SDK |
+| SDK call | Method and parameters | What the SDK returns |
 | --- | --- | --- |
-| `fields()` | [crm.address.fields](https://apidocs.bitrix24.ru/api-reference/crm/requisites/addresses/crm-address-fields.html) без параметров | `Fields` из `result` с описаниями по коду поля |
-| `types()` | [crm.enum.addresstype](https://apidocs.bitrix24.ru/api-reference/crm/auxiliary/enum/crm-enum-address-type.html) без параметров | `Vec<AddressType>` из `result`, поле `ID` задаёт тип адреса |
-| `list(&params)` | [crm.address.list](https://apidocs.bitrix24.ru/api-reference/crm/requisites/addresses/crm-address-list.html) принимает необязательные `select`, `filter`, `order`, `start` | `ListResult` с массивом `addresses` из `result` и внешними `next`, `total` |
-| `add(key, &fields)` | [crm.address.add](https://apidocs.bitrix24.ru/api-reference/crm/requisites/addresses/crm-address-add.html) принимает ключ и данные в `fields` | `bool` из `result` |
-| `update(key, &fields)` | [crm.address.update](https://apidocs.bitrix24.ru/api-reference/crm/requisites/addresses/crm-address-update.html) принимает ключ и данные в `fields` | `bool` из `result` |
-| `delete(key)` | [crm.address.delete](https://apidocs.bitrix24.ru/api-reference/crm/requisites/addresses/crm-address-delete.html) принимает только ключ в `fields` | `bool` из `result` |
+| `fields()` | [crm.address.fields](https://apidocs.bitrix24.com/api-reference/crm/requisites/addresses/crm-address-fields.html) without parameters | `Fields` from `result` with descriptions by field code |
+| `types()` | [crm.enum.addresstype](https://apidocs.bitrix24.com/api-reference/crm/auxiliary/enum/crm-enum-address-type.html) without parameters | `Vec<AddressType>` from `result`, the `ID` field identifies the address type |
+| `list(&params)` | [crm.address.list](https://apidocs.bitrix24.com/api-reference/crm/requisites/addresses/crm-address-list.html) takes optional `select`, `filter`, `order`, `start` | `ListResult` with the `addresses` array from `result` and the outer `next`, `total` |
+| `add(key, &fields)` | [crm.address.add](https://apidocs.bitrix24.com/api-reference/crm/requisites/addresses/crm-address-add.html) takes the key and data in `fields` | `bool` from `result` |
+| `update(key, &fields)` | [crm.address.update](https://apidocs.bitrix24.com/api-reference/crm/requisites/addresses/crm-address-update.html) takes the key and data in `fields` | `bool` from `result` |
+| `delete(key)` | [crm.address.delete](https://apidocs.bitrix24.com/api-reference/crm/requisites/addresses/crm-address-delete.html) takes only the key in `fields` | `bool` from `result` |
 
-## Как найти адрес
+## How to find an address
 
-У одного реквизита может быть по одному адресу каждого типа. `AddressKey` объединяет тип адреса `TYPE_ID`, тип владельца `ENTITY_TYPE_ID` и идентификатор владельца `ENTITY_ID`. Для реквизита используйте `REQUISITE` (8) и ID самого реквизита, для лида — `EntityTypeId::LEAD` (1) и ID лида. Получить один адрес можно через `list` с фильтром по трём полям.
+One requisite can have one address of each type. `AddressKey` combines the address type `TYPE_ID`, the owner type `ENTITY_TYPE_ID` and the owner ID `ENTITY_ID`. For a requisite, use `REQUISITE` (8) and the ID of the requisite itself. For a lead, use `EntityTypeId::LEAD` (1) and the lead ID. To get one address, call `list` with a filter on the three fields.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -26,7 +26,7 @@ async fn legal_address(client: &Client, requisite: Id) -> Result<Option<Address>
 }
 ```
 
-Чтобы найти адреса всех реквизитов компании или контакта, фильтруйте по `ANCHOR_TYPE_ID` и `ANCHOR_ID`. Битрикс24 заполняет эти поля сам. Для совместимости в фильтре и при добавлении можно указать контакт (3) или компанию (4) в `ENTITY_TYPE_ID`. Тогда фильтр применяется к основному владельцу, а при добавлении Битрикс24 выбирает или создаёт реквизит. Для изменения и удаления возьмите ключ сохранённой записи через `row.key()`.
+To find the addresses of all requisites of a company or contact, filter by `ANCHOR_TYPE_ID` and `ANCHOR_ID`. Bitrix24 fills in these fields itself. For compatibility, you can specify a contact (3) or a company (4) in `ENTITY_TYPE_ID` in a filter and when adding. In that case the filter applies to the primary owner, and on add Bitrix24 selects or creates a requisite. To update or delete, take the key of the stored record from `row.key()`.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -46,15 +46,15 @@ async fn company(client: &Client, id: Id) -> Result<ListResult> {
 }
 ```
 
-Сервер может проигнорировать неизвестное поле фильтра. SDK отклоняет такие условия до отправки, включая опечатки после операторов вроде `@TYPE_ID`. Для `@` и `!@` передавайте массив.
+The server can ignore an unknown filter field. The SDK rejects such conditions before sending, including typos after operators such as `@TYPE_ID`. For `@` and `!@`, pass an array.
 
-Страница содержит до 50 записей. Для следующей страницы передайте `next` в `start` с проверкой преобразования `i64::try_from(next)`. В обычном режиме отсутствие `next` завершает обход. При `start: Some(-1)` сервер вернёт первую страницу без `total` и `next`, даже если совпадений больше 50. Пропущенный `total` даёт `None`, нулевой — `Some(0)`.
+A page contains up to 50 records. For the next page, pass `next` in `start` with a checked conversion, `i64::try_from(next)`. In normal mode, a missing `next` ends pagination. With `start: Some(-1)` the server returns the first page without `total` and `next`, even if there are more than 50 matches. An omitted `total` gives `None`, a zero one gives `Some(0)`.
 
-Пустой или пропущенный `select` запрашивает все поля. Для полной строки SDK требует все три части ключа, для проекции — только выбранные. SDK проверяет все полученные части ключа. Если ключ неполный, `row.key()` возвращает `None`. Пропуск и JSON `null` в необязательных полях дают `None`, пустая строка и ведущие нули индекса сохраняются. Значения ID приходят числами или десятичными строками. У адресов, типов и описаний полей `raw` хранит исходный JSON, включая неизвестные поля. Не записывайте его в журналы.
+An empty or omitted `select` requests all fields. The SDK requires all three parts of the key for a full row, and only the selected ones for a projection. The SDK checks every key part it receives. If the key is incomplete, `row.key()` returns `None`. In optional fields, a missing value and JSON `null` give `None`. An empty string and leading zeros in a postal code are preserved. ID values arrive as numbers or decimal strings. For addresses, types and field descriptions, `raw` holds the original JSON, including unknown fields. Do not log it.
 
-## Как записать адрес
+## How to write an address
 
-Все операции записи передают ключ внутри `fields`. Например, для удаления юридического адреса реквизита 42 SDK отправит следующий объект.
+All write operations pass the key inside `fields`. For example, to delete the legal address of requisite 42, the SDK sends the following object.
 
 ```json
 {"fields":{"TYPE_ID":6,"ENTITY_TYPE_ID":8,"ENTITY_ID":42}}
@@ -67,8 +67,8 @@ use bitrix24::typed::addresses::{AddressFields, AddressKey, REQUISITE};
 async fn create(client: &Client, requisite: Id) -> Result<bool> {
     let key = AddressKey::new(Id(6), REQUISITE, requisite);
     let fields = AddressFields {
-        address1: Some("Примерная улица, 1".into()),
-        city: Some("Примерск".into()),
+        address1: Some("1 Example Street".into()),
+        city: Some("Exampleville".into()),
         postal_code: Some("001234".into()),
         ..Default::default()
     };
@@ -76,27 +76,27 @@ async fn create(client: &Client, requisite: Id) -> Result<bool> {
 }
 ```
 
-Для создания заполните хотя бы одно из полей `ADDRESS_1`, `ADDRESS_2`, `CITY`, `POSTAL_CODE`, `REGION`, `PROVINCE`, `COUNTRY`. Можно пропустить сразу все семь и указать положительный `LOC_ADDR_ID` существующего адреса модуля Location с заполненными данными. Одного `COUNTRY_CODE` недостаточно. Битрикс24 сохраняет код страны, когда название в `COUNTRY` соответствует коду в справочнике. **Ответ `true` подтверждает выполнение запроса. Проверьте создание через `list`.**
+To create an address, fill in at least one of the fields `ADDRESS_1`, `ADDRESS_2`, `CITY`, `POSTAL_CODE`, `REGION`, `PROVINCE`, `COUNTRY`. You can omit all seven and specify a positive `LOC_ADDR_ID` of an existing address in the Location module that has data filled in. `COUNTRY_CODE` alone is not enough. Bitrix24 saves the country code when the name in `COUNTRY` matches the code in the country dictionary. **A `true` response confirms that the request was executed. Verify the creation with `list`.**
 
-**При частичном обновлении Битрикс24 очищает пропущенные текстовые поля CRM.** Получите полный адрес и передайте в `update` все значения, которые нужно сохранить. Для явной очистки поля, в том числе в Location, передайте пустую строку. Если все семь полей пропустить, значения могут восстановиться из связанного адреса Location.
+**On a partial update, Bitrix24 clears the omitted CRM text fields.** Get the full address and pass to `update` all values that must be kept. To clear a field explicitly, including in Location, pass an empty string. If you omit all seven fields, Bitrix24 may restore the values from the linked Location address on its own.
 
-SDK проверяет положительные ID и допустимый тип владельца. Для `update` укажите хотя бы одно изменяемое поле. В `extra` действуют те же правила. Передавайте коды полей в верхнем регистре и строки либо положительный ID для `LOC_ADDR_ID`. Явный `null` при записи адреса SDK отклоняет. При совпадении ключей типизированное значение имеет приоритет. Составной ключ, служебные поля, неизвестные коды и неверные значения в `extra` приводят к `Error::Params` до отправки.
+The SDK checks that IDs are positive and that the owner type is allowed. For `update`, specify at least one mutable field. The same rules apply in `extra`. Pass field codes in uppercase, and pass strings, or a positive ID for `LOC_ADDR_ID`. The SDK rejects an explicit `null` when writing an address. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The composite key, system fields, unknown codes and invalid values in `extra` cause `Error::Params` before sending.
 
-### Длина полей адреса
+### Address field length
 
-Для `add` и `update` SDK применяет [ограничения CRM](https://apidocs.bitrix24.ru/api-reference/crm/field-length-limits.html) к значениям после объединения с `extra`. При совпадении кодов проверяется только типизированное значение.
+For `add` and `update`, the SDK applies the [CRM limits](https://apidocs.bitrix24.com/api-reference/crm/field-length-limits.html) to the values after merging them with `extra`. If the same code is set in both places, only the typed value is checked.
 
-| Поля | Максимум символов |
+| Fields | Maximum characters |
 | --- | ---: |
 | `ADDRESS_1`, `ADDRESS_2` | 1024 |
 | `CITY`, `REGION`, `PROVINCE`, `COUNTRY` | 128 |
 | `COUNTRY_CODE` | 100 |
 | `POSTAL_CODE` | 16 |
 
-SDK считает символы Unicode через `str::chars()`, включая пробелы. Например, 127 букв кириллицы и один символ 📍 укладываются в лимит `CITY`. Ещё один пробел приведёт к `Error::Params` до отправки запроса. SDK сохраняет строки целиком.
+The SDK counts Unicode characters with `str::chars()`, including spaces. For example, 127 Cyrillic letters and one 📍 character fit within the `CITY` limit. One more space causes `Error::Params` before the request is sent. The SDK keeps strings whole.
 
-## Ошибки и повторы
+## Errors and retries
 
-`fields`, `types` и `list` используют `CallOptions::idempotent()`. При неоднозначном сбое, например HTTP 502 без кода API, клиент может повторить чтение. Для `add`, `update` и `delete` действуют обычные правила записи. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах лимита попыток. После обрыва связи или неоднозначного ответа проверьте состояние через `list` перед ручным повтором.
+`fields`, `types` and `list` use `CallOptions::idempotent()`. On an ambiguous failure, for example HTTP 502 without an API code, the client can retry a read. The usual write rules apply to `add`, `update` and `delete`. An explicit `QUERY_LIMIT_EXCEEDED` rejection allows a retry within the attempt limit. After a dropped connection or an ambiguous response, check the state with `list` before a manual retry.
 
-SDK сохраняет логическое `false` в ответе на запись. Отсутствие `result`, конфликт `result` с `error` и неверная форма результата приводят к `Error::Protocol`. Если API вернул пустой код ошибки, пояснение доступно в `ApiError.description`.
+The SDK preserves a boolean `false` in a write response. A missing `result`, a conflict between `result` and `error`, and an invalid result shape cause `Error::Protocol`. If the API returned an empty error code, the explanation is available in `ApiError.description`.

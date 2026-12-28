@@ -1,10 +1,10 @@
-# Синхронный клиент
+# Synchronous client
 
-Feature `blocking` (по умолчанию выключена) добавляет модуль `bitrix24::blocking` для скриптов и приложений без async. Новых зависимостей она не подключает: включает в уже используемом Tokio фичи `rt`, `rt-multi-thread` и `net`. Минимальная версия Tokio в крейте — 1.39.
+The `blocking` feature (off by default) adds the `bitrix24::blocking` module for scripts and applications without async. It brings in no new dependencies: it enables the `rt`, `rt-multi-thread` and `net` features in Tokio, which is already used. The minimum Tokio version in the crate is 1.39.
 
-| Cargo feature | Доступные операции |
+| Cargo feature | Available operations |
 | --- | --- |
-| `blocking` | Синхронный `bitrix24::blocking::Client`: `call`, `call_json`, `call_opts`, пакеты v1, обход страниц и `run` для любого типизированного метода. Сочетается с `typed`, `oauth`, `app` и `multipart` |
+| `blocking` | Synchronous `bitrix24::blocking::Client`: `call`, `call_json`, `call_opts`, v1 batches, pagination and `run` for any typed method. Can be combined with `typed`, `oauth`, `app` and `multipart` |
 
 ```toml
 [dependencies]
@@ -12,11 +12,11 @@ bitrix24 = { version = "0.2.0", features = ["blocking", "typed"] }
 serde_json = "1"
 ```
 
-## Как устроен
+## How it works
 
-`blocking::Client` оборачивает асинхронный `bitrix24::Client` и владеет собственным рантаймом Tokio с одним рабочим потоком. Вызов выполняется в потоке, который его сделал, а рабочий поток ведёт фоновые задачи, например обновление токена OAuth, между вызовами и после них. Клоны, в том числе от `with_call_timeout`, разделяют пул соединений, сессию OAuth и рантайм. Клиент `Send + Sync`, `Pager` — `Send`. Вызовы клонов из нескольких потоков идут одновременно.
+`blocking::Client` wraps the asynchronous `bitrix24::Client` and owns its own Tokio runtime with one worker thread. A call runs on the thread that made it, while the worker thread drives background tasks, such as an OAuth token refresh, between calls and after them. Clones, including those from `with_call_timeout`, share the connection pool, OAuth session and runtime. The client is `Send + Sync`, `Pager` is `Send`. Calls of clones from several threads run concurrently.
 
-Конструкторы повторяют асинхронный клиент: `new` и `builder` для вебхуков v1 и v3, `from_session`, `from_session_v3`, `session_builder` и `session_v3_builder` с feature `oauth`. Строитель принимает те же настройки: повторы, таймауты, прокси, корневые сертификаты и пул соединений. Уже настроенный `bitrix24::Client` оборачивает `from_async`. Ошибки, пакеты, курсоры страниц и таймауты ведут себя так же, как в асинхронном API.
+The constructors mirror the asynchronous client: `new` and `builder` for v1 and v3 webhooks, `from_session`, `from_session_v3`, `session_builder` and `session_v3_builder` with the `oauth` feature. The builder accepts the same settings: retries, timeouts, proxy, root certificates and connection pool. `from_async` wraps an already configured `bitrix24::Client`. Errors, batches, page cursors and timeouts behave the same way as in the asynchronous API.
 
 ```no_run
 use bitrix24::blocking::Client;
@@ -39,9 +39,9 @@ fn main() -> Result<()> {
 }
 ```
 
-## Типизированные методы
+## Typed methods
 
-Отдельных синхронных обёрток у типизированных методов нет. `run` выполняет асинхронное замыкание над вложенным клиентом до конца, поэтому доступен весь [каталог](typed-0.1.md):
+Typed methods have no separate synchronous wrappers. `run` executes an asynchronous closure over the inner client to completion, so the whole [catalog](typed-0.1.md) is available:
 
 ```no_run
 # fn example(client: &bitrix24::blocking::Client) -> bitrix24::Result<()> {
@@ -55,14 +55,14 @@ let deals = client.run(async |c| {
 # Ok(()) }
 ```
 
-Асинхронные замыкания (`async |c| ...`) стабильны с Rust 1.85. Для произвольного future есть `block_on`. Он возвращает результат future, обёрнутый в `bitrix24::Result`.
+Asynchronous closures (`async |c| ...`) are stable since Rust 1.85. For an arbitrary future there is `block_on`. It returns the result of the future wrapped in `bitrix24::Result`.
 
-## Внутри асинхронного рантайма
+## Inside an asynchronous runtime
 
-Синхронный клиент не блокирует поток асинхронного рантайма. Если вызов сделан внутри Tokio, в том числе в потоке `spawn_blocking`, клиент сразу возвращает `Error::Blocking` и не отправляет запрос. В асинхронном коде используйте `bitrix24::Client`. Синхронную библиотеку из асинхронного приложения вызывайте в отдельном `std::thread`.
+The synchronous client does not block a thread of an asynchronous runtime. If a call is made inside Tokio, including on a `spawn_blocking` thread, the client immediately returns `Error::Blocking` and does not send the request. In asynchronous code, use `bitrix24::Client`. Call a synchronous library from an asynchronous application on a separate `std::thread`.
 
-Последний владелец клиента может удалить его и внутри рантайма, паники не будет. Если у рантайма клиента остались фоновые задачи, удаление не ждёт их и не отменяет: рантайм завершается в отдельном потоке, когда задачи закончатся, но не позже чем через 60 секунд. Выход из процесса прерывает их, как и в асинхронном клиенте.
+The last owner of the client can drop it inside a runtime too, without a panic. If the client runtime still has background tasks, the drop neither waits for them nor cancels them: the runtime shuts down on a separate thread when the tasks finish, but after 60 seconds at the latest. Exiting the process interrupts them, as in the asynchronous client.
 
 ## OAuth
 
-`from_session` и `from_session_v3` работают как у асинхронного клиента. Обмен refresh-токена запускается задачей на рабочем потоке рантайма клиента и не зависит от вызова, который его начал. Если вызов прерван по `with_call_timeout` или таймауту страницы, а клиент удалён, обмен всё равно завершится и новая пара будет сохранена в `TokenStore`. Другие клиенты той же `Session`, синхронные и асинхронные, получают её без ожидания следующего вызова.
+`from_session` and `from_session_v3` work as in the asynchronous client. The refresh token exchange runs as a task on the worker thread of the client runtime and does not depend on the call that started it. If the call is interrupted by `with_call_timeout` or a page timeout and the client is dropped, the exchange still completes and the new pair is saved in `TokenStore`. Other clients of the same `Session`, synchronous and asynchronous, receive it without waiting for the next call.

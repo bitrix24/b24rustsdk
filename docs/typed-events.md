@@ -1,20 +1,20 @@
-# Подписки OAuth-приложения в REST v1
+# OAuth application subscriptions in REST v1
 
-Включите возможности Cargo `typed` и `oauth` и создайте клиент через `Client::from_session` или `Client::session_builder`. Все пять методов доступны через `client.events()`. Типы находятся в `bitrix24::typed::events`.
+Enable the `typed` and `oauth` Cargo features and create a client with `Client::from_session` or `Client::session_builder`. All five methods are available through `client.events()`. The types are in `bitrix24::typed::events`.
 
-По [правилам работы с событиями](https://apidocs.bitrix24.ru/api-reference/events/) требуется авторизация приложения. SDK до HTTP возвращает `Error::V3Unsupported` с именем метода на адресе REST v3 и `Error::Params` для вебхука v1. Если сам сервер ответил `WRONG_AUTH_TYPE` или `ACCESS_DENIED`, код остаётся в `Error::Api`.
+The [rules for working with events](https://apidocs.bitrix24.com/api-reference/events/) require application authorization. Before any HTTP request, the SDK returns `Error::V3Unsupported` with the method name on a REST v3 endpoint and `Error::Params` for a v1 webhook. If the server itself responded with `WRONG_AUTH_TYPE` or `ACCESS_DENIED`, the code stays in `Error::Api`.
 
-| Метод SDK | Запрос REST v1 | Результат внутри `bitrix24::Result` |
+| SDK method | REST v1 request | Result inside `bitrix24::Result` |
 | --- | --- | --- |
-| `bind(&BindParams)` | [event.bind](https://apidocs.bitrix24.ru/api-reference/events/event-bind.html) принимает подписку и необязательный объект `options` | `bool` из `result`, включая `false` |
-| `unbind(&Subscription)` | [event.unbind](https://apidocs.bitrix24.ru/api-reference/events/event-unbind.html) принимает условия удаления | `u64` из `result.count`. Ноль означает, что подходящих обработчиков нет |
-| `get()` | [event.get](https://apidocs.bitrix24.ru/api-reference/events/event-get.html) без параметров | `Vec<Handler>` из `result` в порядке регистрации, без постраничного обхода |
-| `available(&AvailableParams)` | [events](https://apidocs.bitrix24.ru/api-reference/events/events.html) принимает необязательные `SCOPE` и `FULL` | `Vec<String>` из `result` с кодами событий |
-| `test(&TestParams)` | [event.test](https://apidocs.bitrix24.ru/api-reference/events/test-handler.html) передаёт произвольные параметры верхнего уровня в `data.QUERY` события `ONAPPTEST` | `u64`, принимается только число `1`. Оно подтверждает постановку в очередь |
+| `bind(&BindParams)` | [event.bind](https://apidocs.bitrix24.com/api-reference/events/event-bind.html) takes a subscription and an optional `options` object | `bool` from `result`, including `false` |
+| `unbind(&Subscription)` | [event.unbind](https://apidocs.bitrix24.com/api-reference/events/event-unbind.html) takes the removal conditions | `u64` from `result.count`. Zero means there are no matching handlers |
+| `get()` | [event.get](https://apidocs.bitrix24.com/api-reference/events/event-get.html) without parameters | `Vec<Handler>` from `result` in registration order, without pagination |
+| `available(&AvailableParams)` | [events](https://apidocs.bitrix24.com/api-reference/events/events.html) takes optional `SCOPE` and `FULL` | `Vec<String>` from `result` with event codes |
+| `test(&TestParams)` | [event.test](https://apidocs.bitrix24.com/api-reference/events/test-handler.html) passes arbitrary top-level parameters to `data.QUERY` of the `ONAPPTEST` event | `u64`, only the number `1` is accepted. It confirms queueing |
 
-## Проверить подписку
+## Check a subscription
 
-Пример только компилируется. Домен вымышленный. Для приёмки нужна завершённая установка приложения. Перед регистрацией проверьте существующие подписки через `get()`. Сохраните условия новой подписки для последующего удаления.
+The example is only compiled. The domain is fictitious. An acceptance test on a portal requires a completed application installation. Before registering, check the existing subscriptions with `get()`. Save the conditions of the new subscription so that you can remove it later.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -46,18 +46,18 @@ async fn remove(client: &Client, created: &Subscription) -> Result<u64> {
 }
 ```
 
-Передайте в `subscribe` ID текущего пользователя. При `Some(created)` сохраните подписку, вызовите `enqueue` с уникальной меткой и проверьте `data.QUERY.marker` в принятом и проверенном событии. Удалите только созданную подписку через `remove`, в том числе при ошибке проверки. Сверьте результат через `get()`. Не записывайте в журнал тело события и токены. В `TestParams.data` можно добавить другие поля. Параметр `auth` устанавливает сессия.
+Pass the current user's ID to `subscribe`. On `Some(created)`, save the subscription, call `enqueue` with a unique marker and check `data.QUERY.marker` in the received and verified event. Remove only the created subscription with `remove`, including when the check fails. Verify the result with `get()`. Do not log the event body or tokens. You can add other fields to `TestParams.data`. The session sets the `auth` parameter.
 
-## Типы подписки и права
+## Subscription types and permissions
 
-- Для точного удаления используйте `Subscription::online_for_user(event, handler, user)`. Он передаёт `event_type=online`, код события, URL обработчика и числовой `auth_type`. Пользователь без прав администратора может указать собственный ID. Для администратора `Id(0)` выбирает только подписки от имени пользователя, вызвавшего событие.
-- `Subscription::online(event, handler)` опускает `auth_type`. При регистрации портал сам выбирает пользователя. **При вызове [event.unbind](https://apidocs.bitrix24.ru/api-reference/events/event-unbind.html) без этого фильтра администратор удаляет онлайн-подписки приложения на это событие и URL у всех пользователей.** Обычный пользователь удаляет только свои подписки.
-- `Subscription::offline(event)` передаёт `event_type=offline` и `event`, а `Subscription::offline_for_connector(event, key)` добавляет ключ источника `auth_connector`. Для удаления укажите тот же ключ источника. Офлайн-подписки требуют прав администратора. Возможность использовать ключ зависит от тарифа.
-- Уведомление [ONOFFLINEEVENT](https://apidocs.bitrix24.ru/api-reference/events/on-offline-event.html) о пополнении очереди регистрируют как онлайн-подписку. Для настройки интервала задайте `BindParams.options = Some(BindOptions::new(60))`. Поле передаётся как `options.minTimeout` в секундах. Ноль сохраняется.
-- Без фильтров `available` возвращает общие события и события из разрешений приложения. `full: Some(true)` расширяет список до всех событий. Переданный `scope` имеет приоритет даже при пустой строке, которая выбирает общие события. Наличие кода в расширенном списке само по себе не даёт права на подписку.
+- For exact removal, use `Subscription::online_for_user(event, handler, user)`. It sends `event_type=online`, the event code, the handler URL and a numeric `auth_type`. A user without administrator rights can specify their own ID. For an administrator, `Id(0)` selects only subscriptions that run as the user who triggered the event.
+- `Subscription::online(event, handler)` omits `auth_type`. On registration, the portal selects the user itself. **When [event.unbind](https://apidocs.bitrix24.com/api-reference/events/event-unbind.html) is called without this filter, an administrator removes the application's online subscriptions for this event and URL for all users.** A regular user removes only their own subscriptions.
+- `Subscription::offline(event)` sends `event_type=offline` and `event`, and `Subscription::offline_for_connector(event, key)` adds the source key `auth_connector`. To remove the subscription, specify the same source key. Offline subscriptions require administrator rights. Whether the key can be used depends on the plan.
+- The [ONOFFLINEEVENT](https://apidocs.bitrix24.com/api-reference/events/on-offline-event.html) notification about new entries in the queue is registered as an online subscription. To configure the interval, set `BindParams.options = Some(BindOptions::new(60))`. The field is sent as `options.minTimeout` in seconds. Zero is preserved.
+- Without filters, `available` returns common events and events from the application's permissions. `full: Some(true)` extends the list to all events. A supplied `scope` takes precedence even when it is an empty string, which selects common events. The presence of a code in the extended list does not by itself give the right to subscribe.
 
-## Ответы и повторы
+## Responses and retries
 
-Оба списка принимают пустой массив. Пропуск `result`, значение `null` и неверная форма результата вызывают ошибку. В самой записи `Handler` пропущенные поля и `null` дают `None`. Код события доступен в `event`. Числовое поле `offline` читается в `event_type` как `EventType::Online` для 0 и `EventType::Offline` для 1. Другое неотрицательное целое число дает `EventType::Unknown`, само число остается в `raw`. У онлайн-записи есть `handler` и `auth_type`. Десятичная строка `"0"` сохраняется как `Some(Id(0))`. У офлайн-записи есть `connector_id`, в том числе пустая строка. В `raw` сохранён исходный JSON записи вместе с неизвестными полями.
+Both lists accept an empty array. A missing `result`, a `null` value and a result of the wrong shape cause an error. In the `Handler` record itself, missing fields and `null` give `None`. The event code is available in `event`. The numeric `offline` field is read into `event_type` as `EventType::Online` for 0 and `EventType::Offline` for 1. Any other non-negative integer gives `EventType::Unknown`, and the number itself stays in `raw`. An online record has `handler` and `auth_type`. The decimal string `"0"` is preserved as `Some(Id(0))`. An offline record has `connector_id`, which may be an empty string. `raw` keeps the original JSON of the record together with unknown fields.
 
-Чтения `get` и `available` используют `CallOptions::idempotent()`. Для `bind`, `unbind` и `test` действует `CallOptions::default()`. После обрыва соединения или HTTP 502 без кода API клиент автоматически повторяет только чтения. В пределах бюджета попыток общий исполнитель может повторить вызов при верхнеуровневом `QUERY_LIMIT_EXCEEDED` или после обновления OAuth при `401 expired_token`. Перед ручным повтором записи проверьте список подписок или получение тестовой метки.
+The `get` and `available` reads use `CallOptions::idempotent()`. `bind`, `unbind` and `test` use `CallOptions::default()`. After a dropped connection or HTTP 502 without an API code, the client automatically retries only reads. Within the attempt budget, the shared executor can retry a call on a top-level `QUERY_LIMIT_EXCEEDED` or after an OAuth refresh on `401 expired_token`. Before retrying a write manually, check the list of subscriptions or whether the test marker was received.

@@ -1,25 +1,25 @@
-# Справочники и стадии CRM в REST v1
+# CRM dictionaries and stages in REST v1
 
-Включите Cargo feature `typed` и используйте `client.statuses()` с клиентом REST v1 и скоупом `crm`. Типы доступны в `bitrix24::typed::statuses`. На адресе REST v3 все восемь вызовов возвращают `Error::V3Unsupported` с именем метода до HTTP.
+Enable the `typed` Cargo feature and use `client.statuses()` with a REST v1 client and the `crm` scope. The types are available in `bitrix24::typed::statuses`. With a REST v3 endpoint, all eight calls return `Error::V3Unsupported` with the method name before any HTTP request.
 
-## Совместимость
+## Compatibility
 
-В справочнике Битрикс24 семь методов ниже помечены `DEPRECATED`. На странице [crm.status.entity.types](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-entity-types.html) такой пометки нет. Для новых интеграций [документация crm.status.list](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-list.html) рекомендует REST 3.0 для справочников и стадий сделок и смарт-процессов. Для стадий лидов, предложений и счетов, а также статусов списков обзвона справочник указывает REST v1. SDK использует версию из адреса клиента.
+The Bitrix24 reference marks seven of the methods below as `DEPRECATED`. The [crm.status.entity.types](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-entity-types.html) page has no such mark. For new integrations, the [crm.status.list documentation](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-list.html) recommends REST 3.0 for dictionaries and for the stages of deals and smart processes. For the stages of leads, quotes and invoices, and for call list statuses, the reference points to REST v1. The SDK uses the version from the client's URL.
 
-| Метод SDK | Вызов REST и тело запроса | Результат внутри `bitrix24::Result` |
+| SDK method | REST call and request body | Result inside `bitrix24::Result` |
 | --- | --- | --- |
-| `get(id)` | [crm.status.get](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-get.html) принимает числовой `id` | `Status` непосредственно из `result`, с проверкой запрошенного ID |
-| `list(&params)` | [crm.status.list](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-list.html) принимает необязательные `filter` и `order` | `ListResult` с массивом `statuses` из `result` и внешним `total` |
-| `fields()` | [crm.status.fields](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-fields.html) без параметров | `Fields` из `result`, словарь по имени поля |
-| `entity_types()` | [crm.status.entity.types](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-entity-types.html) без параметров | `Vec<EntityType>` из `result`, типы справочников и сведения о воронках |
-| `entity_items(code)` | [crm.status.entity.items](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-entity-items.html) принимает строку `entityId` | `Vec<EntityItem>` из `result` с кодами, названиями и сортировкой |
-| `add(&fields)` | [crm.status.add](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-add.html) принимает объект `fields` | Положительный `Id` созданной записи |
-| `update(id, &fields)` | [crm.status.update](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-update.html) принимает `id` и `fields` | `bool` из `result`, включая `false` |
-| `delete(id)` | [crm.status.delete](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-delete.html) принимает `id` и необязательный объект `params` | `bool` из `result`, включая `false` |
+| `get(id)` | [crm.status.get](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-get.html) takes a numeric `id` | `Status` directly from `result`, checked against the requested ID |
+| `list(&params)` | [crm.status.list](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-list.html) takes optional `filter` and `order` | `ListResult` with the `statuses` array from `result` and the outer `total` |
+| `fields()` | [crm.status.fields](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-fields.html) without parameters | `Fields` from `result`, a map by field name |
+| `entity_types()` | [crm.status.entity.types](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-entity-types.html) without parameters | `Vec<EntityType>` from `result`, dictionary types and information about categories (pipelines) |
+| `entity_items(code)` | [crm.status.entity.items](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-entity-items.html) takes the `entityId` string | `Vec<EntityItem>` from `result` with codes, names and sorting |
+| `add(&fields)` | [crm.status.add](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-add.html) takes a `fields` object | Positive `Id` of the created record |
+| `update(id, &fields)` | [crm.status.update](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-update.html) takes `id` and `fields` | `bool` from `result`, including `false` |
+| `delete(id)` | [crm.status.delete](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-delete.html) takes `id` and an optional `params` object | `bool` from `result`, including `false` |
 
-## Найти стадию
+## Find a stage
 
-`EntityType.id` содержит код справочника, например `DEAL_STAGE`. В записи `Status` ему соответствует `entity_id`. Поле `status_id` хранит символьный код значения, например `NEW`. Для чтения или изменения самой записи передавайте её числовой `id`. В сокращённом результате `entity_items` такого ID нет.
+`EntityType.id` contains the dictionary code, for example `DEAL_STAGE`. In a `Status` record, `entity_id` corresponds to it. The `status_id` field stores the symbolic code of the value, for example `NEW`. To read or change the record itself, pass its numeric `id`. The abbreviated result of `entity_items` does not contain this ID.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -34,35 +34,35 @@ async fn stages(client: &Client) -> Result<ListResult> {
 }
 ```
 
-В фильтре значения `ENTITY_ID`, `STATUS_ID`, `SORT` и `SEMANTICS` передаются строками. Например, `Filter.sort` принимает `Some("0".into())`. В запросе на запись `SORT` передаётся числом. В ответах `SortIndex` читает целое число и его десятичную запись в строке. Приоритет сортировки соответствует порядку ключей в `Order`.
+In the filter, the `ENTITY_ID`, `STATUS_ID`, `SORT` and `SEMANTICS` values are passed as strings. For example, `Filter.sort` takes `Some("0".into())`. In a write request, `SORT` is passed as a number. In responses, `SortIndex` reads an integer and its decimal form in a string. The sort priority follows the order of keys in `Order`.
 
-## Создать или изменить значение
+## Create or change a value
 
-Для записи нужны права администратора CRM. При создании передайте непустые `ENTITY_ID`, `STATUS_ID` и `NAME`. Для стадии можно указать `Semantics::InProgress` (пустая строка), `Success` (`S`) или `Failure` (`F`). Правила длины кода и положения стадий зависят от справочника. Для пользовательской воронки портал может добавить префикс к коду. Итоговый код можно прочитать через `get`.
+Writing requires CRM administrator permissions. On creation, pass non-empty `ENTITY_ID`, `STATUS_ID` and `NAME`. For a stage, you can specify `Semantics::InProgress` (empty string), `Success` (`S`) or `Failure` (`F`). The rules for code length and stage position depend on the dictionary. For a custom category, the portal can add a prefix to the code. You can read the final code with `get`.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
 use bitrix24::typed::statuses::{AddFields, UpdateFields};
 
 async fn create_source(client: &Client) -> Result<Id> {
-    let fields = AddFields::new("SOURCE", "EXAMPLE_FAIR", "Выставка");
+    let fields = AddFields::new("SOURCE", "EXAMPLE_FAIR", "Trade fair");
     client.statuses().add(&fields).await
 }
 
 async fn rename_source(client: &Client, id: Id) -> Result<bool> {
     let fields = UpdateFields {
-        name: Some("Отраслевая выставка".into()),
+        name: Some("Industry trade fair".into()),
         ..Default::default()
     };
     client.statuses().update(id, &fields).await
 }
 ```
 
-Для изменения доступны `NAME`, `COLOR` и `SORT`. Отсутствующие поля пропускаются. Обычный `delete(id)` опускает `params`. Только явный вызов `delete(DeleteParams::forced(id))` передаёт `params.FORCED` со значением `"Y"` для удаления системного элемента. [Удаление стадии](https://apidocs.bitrix24.ru/api-reference/crm/status/crm-status-delete.html) может удалить и её роботов.
+`NAME`, `COLOR` and `SORT` can be changed. Absent fields are omitted. A regular `delete(id)` leaves out `params`. Only an explicit call to `delete(DeleteParams::forced(id))` passes `params.FORCED` with the value `"Y"` to delete a system item. [Deleting a stage](https://apidocs.bitrix24.com/api-reference/crm/status/crm-status-delete.html) can also delete its automation rules.
 
-## Чтение ответов и повторы
+## Reading responses and retries
 
-- Пропущенные и равные `null` поля записи дают `None`. Исходный JSON с дополнительными полями доступен в `raw`. Не выводите его в журнал. `get` требует положительный совпадающий ID. Нулевой ID записи в списке отклоняется. У воронки допустим `CATEGORY_ID = 0`.
-- Пустой массив в списках и пустой объект описаний полей допустимы. Пропущенный `total` даёт `None`, ноль даёт `Some(0)`. Отсутствующий или равный `null` результат метода вызывает ошибку.
-- У типа справочника `SEMANTIC_INFO` может быть объектом или пустым массивом. В последнем случае поля `SemanticInfo` отсутствуют, а `raw` сохраняет `[]`. В записи стадии `EXTRA.SEMANTICS` содержит подсказку для интерфейса, например `process`. Поле `SEMANTICS` самой стадии хранится отдельно.
-- Пять чтений используют `CallOptions::idempotent()`. После обрыва связи или HTTP 502 без кода API автоматически повторяются только чтения. Для трёх записей действует стандартная политика SDK. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах бюджета попыток. При конфликте `result` и `error` клиент возвращает ошибку протокола. Перед ручным повтором записи проверьте состояние справочника.
+- Omitted record fields and fields equal to `null` become `None`. The original JSON with additional fields is available in `raw`. Do not log it. `get` requires a positive matching ID. A zero record ID in a list is rejected. For a category, `CATEGORY_ID = 0` is allowed.
+- An empty array in lists and an empty object of field descriptions are allowed. An omitted `total` gives `None`, zero gives `Some(0)`. An absent method result or one equal to `null` causes an error.
+- For a dictionary type, `SEMANTIC_INFO` can be an object or an empty array. In the latter case, the `SemanticInfo` fields are absent, and `raw` keeps `[]`. In a stage record, `EXTRA.SEMANTICS` contains a hint for the interface, for example `process`. The `SEMANTICS` field of the stage itself is stored separately.
+- The five reads use `CallOptions::idempotent()`. After a dropped connection or HTTP 502 without an API code, only reads are retried automatically. The three writes follow the SDK's standard policy. An explicit `QUERY_LIMIT_EXCEEDED` rejection can be retried within the attempt budget. If `result` and `error` conflict, the client returns a protocol error. Before you retry a write manually, check the state of the dictionary.
