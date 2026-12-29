@@ -87,7 +87,8 @@ A `Binding` row from `placement.get` contains `placement`, `handler`, `user_id`,
 
 The contracts are based on the apidocs.bitrix24.ru documentation and checked by local tests on wiremock. The following also passed on test portals:
 
-- in RU, `app.info`, `scope` and `method.get` with a webhook and OAuth;
+- in RU, `app.info` with a webhook and OAuth, and `scope` and `method.get` with a webhook;
+- in Global, `app.info` over OAuth;
 - in RU and Global over OAuth, writing one string to `app.option` and `user.option` and reading it back by name;
 - in RU and Global over OAuth, `placement.list` with the `crm` scope, then binding `CRM_DEAL_DETAIL_TAB`, finding its code and handler in `placement.get` and unbinding it.
 

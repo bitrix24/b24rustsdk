@@ -64,7 +64,7 @@ The reference points for the [comparison with the Go SDK](go-parity.md) are `mai
 
 The URL determines the version. A call on an unsuitable client gives `V1Unsupported` or `V3Unsupported` before any HTTP request. There is no automatic switching between versions. Reads use `CallOptions::idempotent()`. Writes keep the default retry policy.
 
-- Input and output are separate. `Option<T>` lets you send false and zero or omit a field. `extra` accepts user fields and JSON null. A typed field takes precedence. The original record stays in `raw` and can contain personal data.
+- Input and output are separate. `Option<T>` lets you send false and zero or omit a field. Support for user fields and JSON `null` in `extra` depends on the method. For example, [REST v1 addresses](typed-addresses.md) reject both. A typed field takes precedence. The original record stays in `raw` and can contain personal data.
 - The common `typed::restv3` types describe field selection, filter, sorting and pagination. A list returns one page of `result.items`. The key order in `Order` sets the priority, so the SDK serializes the parameters directly into bytes. A duplicate key is rejected. A test checks the key sequence in the received HTTP body.
 - Adding a method requires parameter and result types, a request example, response shape tests, version and retry checks and an entry in the [catalog](typed-0.1.md). The generic call remains available where coverage is incomplete.
 

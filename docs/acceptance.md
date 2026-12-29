@@ -33,7 +33,11 @@ JSON with a name and base64 pair and multipart with a base64 text field were che
 <a id="oauth-ru"></a>
 ### Application
 
-Code exchange, session refresh, recovery after a restart and receipt of test events were checked in RU. Registration of the `ONAPPUPDATE` and `ONAPPUNINSTALL` handlers was confirmed through `event.get`. Delivery cannot be checked on a local application. It has no versions, so changing permissions and saving do not trigger `ONAPPUPDATE`. Such an application can be deleted only together with the integration, and then `ONAPPUNINSTALL` does not arrive: in two runs, the handler received no requests in 100–120 seconds, while the portal immediately answered the token with `application not found`. Live delivery of both events remains open until a run on a Market application.
+During acceptance testing for 0.1.0 on December 20, 2026, we verified code exchange, OAuth token refresh, session recovery after a restart and `ONAPPTEST` delivery in RU and Global. For local applications in both regions, `event.get` confirmed the `ONAPPUPDATE` and `ONAPPUNINSTALL` subscriptions. After removal, both portals returned HTTP 401 for the old credentials. We did not observe `ONAPPUNINSTALL` for either local application. In two earlier RU runs, the handler also received no requests for 100–120 seconds after removal.
+
+**Uninstall.** In a separate RU test, we removed a test version of a REST-only Market application. The handler received `ONAPPUNINSTALL` via `POST /events`, verified the event and returned HTTP 200. The example removed the local grant and rejected the next `probe` locally. Live delivery in Global remains unverified.
+
+**Update.** Installing draft version 2 over version 1 through a test link in RU triggered another `ONAPPINSTALL` with the same `application_token`. Live delivery of `ONAPPUPDATE` and token rotation remain unverified. This test did not cover updates to a published application.
 
 <a id="oauth-v3-ru"></a>
 ### REST v3

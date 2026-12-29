@@ -39,8 +39,9 @@ The portal checks below were made on 0.1.0 or earlier builds. On December 23, 20
 | REST v3 batch, `call_batch_v3` | Supported, checked in RU with a webhook and OAuth. The portal does not roll back a failed batch: commands before the failing one may have run, so the SDK marks every command `Unknown` and never resends the batch |
 | OAuth for server applications: code exchange, token refresh, restart with a stored session | Supported, checked in RU and Global |
 | Application install, page verification and event delivery | Supported, checked in RU and Global. Live delivery checked with `ONAPPTEST` |
-| `ONAPPUPDATE` and `ONAPPUNINSTALL` handling | Supported, covered by local tests. Registration checked in RU. A local application on a portal neither has versions nor sends `ONAPPUNINSTALL` when it is deleted, so live delivery needs a Market application |
-| [Application info, settings and placements](docs/typed-app.md) | Supported, checked in RU: `app.info`, `scope` and `method.get` with a webhook and OAuth; `app.option`, `user.option` and `placement.*` with OAuth |
+| `ONAPPUNINSTALL` handling | Supported. Live delivery [checked in RU](docs/acceptance.md#oauth-ru) with a test version of a Market application. In Global, only registration was checked |
+| `ONAPPUPDATE` handling | Supported, covered by local tests. Registration checked in RU and Global. Live delivery and token rotation have not been checked |
+| [Application info, settings and placements](docs/typed-app.md) | Supported, checked in RU: `app.info` with a webhook and OAuth; `scope` and `method.get` with a webhook; `app.option`, `user.option` and `placement.*` with OAuth |
 | Global (bitrix24.com) portals | Supported by the same code paths. Checked live on 20 December 2026: application install and page, OAuth, `ONAPPTEST` delivery, REST v3 calls and batch, settings and placements. Webhook scenarios were checked in RU only |
 | DOCX templates from file bytes, `TemplateFile::from_bytes` | Supported, checked in RU. The SDK encodes the file as base64, the only form the portal accepts |
 | [Synchronous client](docs/blocking.md), `blocking` feature | Supported, checked in RU with a webhook |
