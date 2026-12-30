@@ -13,6 +13,10 @@ exclude = ["/.github", "/.gitattributes", "/.gitignore", "/benches/results"]
 [package.metadata.docs.rs]
 all-features = true
 
+# New optional fields in request types are allowed, see tests/api_policy.rs.
+[package.metadata.cargo-semver-checks.lints]
+constructible_struct_adds_field = "allow"
+
 [features]
 default = []
 typed = ["dep:base64"]

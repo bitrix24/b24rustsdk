@@ -5,7 +5,7 @@
 //! callers that finish them with `..Default::default()` or `..Type::new(...)`.
 //!
 //! This reads source text, so it catches ordinary slips, not every possible
-//! leak. Compare the rustdoc output of two versions before a release.
+//! leak. `.github/check_public_api.py` compares the API with the last release.
 use std::path::Path;
 
 const INPUTS: &[&str] = &[

@@ -23,6 +23,22 @@ cargo test --manifest-path .github/consumer/Cargo.toml
 
 The [workflow](.github/workflows/ci.yml) also builds every combination of typed, auth and upload features, plus test-support alone and all features, without dev dependencies on Rust 1.88 and stable. The consumer resolves dependencies separately. Only the owner-approved release may be published to crates.io. The test workflow never uploads the package.
 
+### Public API
+
+CI compares the public API with the last release tag and fails on a change that needs a new major version. Before 1.0, that is a new 0.x version. A patch version also rejects changes that need a minor one, such as a new `#[deprecated]`. Two tools run because each misses part of the changes: cargo-semver-checks does not compare types, and the list from cargo-public-api only shows removed and changed items, not a new variant in a closed enum.
+
+To run the check locally, use Python 3.12 or later and the versions from the [workflow](.github/workflows/ci.yml):
+
+```sh
+export RUSTUP_TOOLCHAIN=1.100.1
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+cargo install --locked cargo-semver-checks@0.52.0 cargo-public-api@0.53.0
+git fetch --tags
+python3 -B .github/check_public_api.py
+```
+
+If the script lists a changed line but existing code still compiles, for example a parameter accepts more types, add the old line to `ACCEPTED` in the script and explain why in the pull request. For a false positive in cargo-semver-checks, set the level of that lint in `Cargo.toml`. Add new variants at the end of an enum: inserting one changes the numeric values of the variants after it.
+
 ### Publishing updates to bitrix24
 
 The crate uses Trusted Publishing for `bitrix24/b24rustsdk`, workflow
