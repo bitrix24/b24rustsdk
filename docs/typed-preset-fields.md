@@ -1,21 +1,21 @@
-# Поля шаблона реквизитов в REST v1
+# Requisite preset fields in REST v1
 
-Включите возможность `typed` и вызовите `client.preset_fields()` на клиенте REST v1 со скоупом `crm`. Поле имеет собственный ID только внутри шаблона. В `PresetFieldKey::new(Id(27), Id(3))` первое число задаёт шаблон, второе — поле. На сервер уходит `{"preset":{"ID":27},"ID":3}`.
+Enable the `typed` feature and call `client.preset_fields()` on a REST v1 client with the `crm` scope. A field has its own ID only within a preset. In `PresetFieldKey::new(Id(27), Id(3))`, the first number identifies the preset, and the second one identifies the field. The server receives `{"preset":{"ID":27},"ID":3}`.
 
-Методы [get](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-get.html) и [list](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-list.html) устарели. Если нужен только состав шаблона, используйте [чтение шаблона в REST 3.0](typed-requisite-presets.md). Для получения ID полей по-прежнему нужен REST v1.
+The methods [get](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-get.html) and [list](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-list.html) are deprecated. If you need only the set of fields in a preset, use [reading a preset in REST 3.0](typed-requisite-presets.md). Getting field IDs still requires REST v1.
 
-## Прочитать состав шаблона
+## Read the set of fields in a preset
 
-| Операция | Параметры REST | Что вернёт SDK |
+| Operation | REST parameters | What the SDK returns |
 | --- | --- | --- |
-| [fields](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-fields.html) | `{}` | `Fields` с описаниями атрибутов из объекта `result` |
-| [available_to_add](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-available-to-add.html) | `preset.ID` | `AvailableFields.codes` из массива строк `result`. Пустой массив означает, что добавлять нечего |
-| [list](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-list.html) | `preset.ID` | `Vec<PresetField>` в порядке ответа |
-| [get](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-get.html) | `preset.ID`, `ID` | Одна запись `PresetField` из объекта `result`. SDK сверяет ID с запросом |
+| [fields](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-fields.html) | `{}` | `Fields` with attribute descriptions from the `result` object |
+| [available_to_add](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-available-to-add.html) | `preset.ID` | `AvailableFields.codes` from the `result` array of strings. An empty array means that there is nothing to add |
+| [list](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-list.html) | `preset.ID` | `Vec<PresetField>` in response order |
+| [get](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-get.html) | `preset.ID`, `ID` | One `PresetField` record from the `result` object. The SDK compares the ID with the request |
 
-Оба списка приходят целиком. После удаления отдельных полей `list` может вернуть объект с числовыми ключами вместо массива. Эти ключи обозначают позиции. Для изменения поля используйте его `ID`. Пустые `[]` и `{}` в `list` дают пустой вектор.
+Both lists arrive in full. After individual fields are deleted, `list` can return an object with numeric keys instead of an array. These keys denote positions. To change a field, use its `ID`. Empty `[]` and `{}` in `list` give an empty vector.
 
-В примере локальный сервер имитирует шаблон с одним полем на позиции 5. Для этого поля `list` вернул пустой `FIELD_TITLE`, а `get` подставил стандартное название.
+In the example, a local server simulates a preset with one field at position 5. For this field, `list` returned an empty `FIELD_TITLE`, and `get` substituted the standard label.
 
 ```rust
 use bitrix24::{Client, Id};
@@ -29,7 +29,7 @@ use bitrix24::typed::preset_fields::{PresetFieldKey, SortIndex};
 #     ("fields", json!({"FIELD_NAME":{"type":"string","isRequired":true}})),
 #     ("availabletoadd", json!(["RQ_EMAIL"])),
 #     ("list", json!({"5":{"ID":"3","FIELD_NAME":"RQ_INN","FIELD_TITLE":"","SORT":"0"}})),
-#     ("get", json!({"ID":3,"FIELD_NAME":"RQ_INN","FIELD_TITLE":"ИНН"})),
+#     ("get", json!({"ID":3,"FIELD_NAME":"RQ_INN","FIELD_TITLE":"INN"})),
 # ] {
 #     Mock::given(path(format!("/rest/1/test/crm.requisite.preset.field.{action}.json")))
 #         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"result":result})))
@@ -49,24 +49,24 @@ assert_eq!(rows[0].sort, Some(SortIndex(0)));
 assert_eq!(rows[0].field_title.as_deref(), Some(""));
 let key = PresetFieldKey::new(preset, rows[0].id.unwrap());
 let field = api.get(key).await?;
-assert_eq!(field.field_title.as_deref(), Some("ИНН"));
+assert_eq!(field.field_title.as_deref(), Some("INN"));
 # Ok(())
 # }
 ```
 
-В ответах `ID` и `SORT` могут быть числами или десятичными строками. У настроенного поля обязательны положительный `ID` и код `FIELD_NAME`. Пропуск и `null` у необязательных атрибутов дают `None`. Смотрите исходный JSON в `raw` у записи, описания атрибута или списка доступных кодов. Не записывайте его в журнал.
+In responses, `ID` and `SORT` can be numbers or decimal strings. A configured field requires a positive `ID` and the code `FIELD_NAME`. A missing value and `null` in optional attributes give `None`. See the original JSON in `raw` of a record, an attribute description or the list of available codes. Do not log it.
 
-## Настроить поле
+## Configure a field
 
-| Операция | Параметры REST | Результат |
+| Operation | REST parameters | Result |
 | --- | --- | --- |
-| [add](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-add.html) | `preset.ID`, `fields` | Положительный `Id` добавленного поля |
-| [update](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-update.html) | `preset.ID`, `ID`, `fields` | `bool`, значение `false` означает, что изменение не выполнено |
-| [delete](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-delete.html) | `preset.ID`, `ID` | `bool`, значение `false` означает, что поле осталось в шаблоне |
+| [add](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-add.html) | `preset.ID`, `fields` | Positive `Id` of the added field |
+| [update](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-update.html) | `preset.ID`, `ID`, `fields` | `bool`, the value `false` means that the change was not performed |
+| [delete](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/fields/crm-requisite-preset-field-delete.html) | `preset.ID`, `ID` | `bool`, the value `false` means that the field remained in the preset |
 
-Для добавления выберите код `RQ_…` или `UF_…` из `available_to_add`. Пользовательское поле уже должно существовать. При обновлении передайте `FIELD_NAME`, даже если меняете только подпись. В `fields` попадут только заданные свойства. Пустой `FIELD_TITLE` возвращает стандартную подпись. При добавлении сервер по умолчанию присваивает `SORT` значение 500. Устаревший флаг `IN_SHORT_LIST` принимает `Y` и `N`.
+To add a field, choose an `RQ_…` or `UF_…` code from `available_to_add`. A user field must already exist. When updating, pass `FIELD_NAME`, even if you change only the label. Only the properties that are set go into `fields`. An empty `FIELD_TITLE` restores the standard label. When a field is added, the server assigns `SORT` the value 500 by default. The deprecated flag `IN_SHORT_LIST` accepts `Y` and `N`.
 
-Пример добавляет поле на локальном имитаторе, меняет подпись и удаляет из шаблона только добавленное поле.
+The example adds a field on a local simulator, changes its label and deletes only the added field from the preset.
 
 ```rust
 use bitrix24::{Client, Id};
@@ -86,7 +86,7 @@ use bitrix24::typed::preset_fields::{FieldValues, PresetFieldKey, YesNo};
 let api = client.preset_fields();
 let preset = Id(27);
 let mut fields = FieldValues::new("RQ_EMAIL");
-fields.field_title = Some("Для счетов".into());
+fields.field_title = Some("For invoices".into());
 fields.sort = Some(0);
 fields.in_short_list = Some(YesNo::No);
 let id = api.add(preset, &fields).await?;
@@ -99,10 +99,10 @@ assert!(api.delete(key).await?);
 # }
 ```
 
-## Ошибки и повторы
+## Errors and retries
 
-Перед отправкой `add` и `update` SDK проверяет [ограничение длины кода пользовательского поля](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/crm-requisite-userfield-add.html). В 50 символов входит префикс `UF_CRM_`. При превышении лимита SDK возвращает `Error::Params`. Для совместимости со старыми установками это ограничение действует только при записи кодов с указанным префиксом. Чтение сохраняет длинные коды целиком.
+Before sending `add` and `update`, the SDK checks the [length limit of a user field code](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/crm-requisite-userfield-add.html). The 50 characters include the prefix `UF_CRM_`. If the limit is exceeded, the SDK returns `Error::Params`. For compatibility with old installations, this limit applies only when writing codes with this prefix. Reading keeps long codes whole.
 
-SDK отклоняет REST v3, нулевые идентификаторы и неверные коды поля до HTTP. Неожиданная форма результата, повтор ID в списке или противоречие идентификаторов дают `Error::Protocol`. При пустом коде REST подробности доступны в `ApiError.description`.
+The SDK rejects REST v3, zero IDs and invalid field codes before any HTTP request. An unexpected result shape, a repeated ID in the list or contradictory IDs give `Error::Protocol`. For an empty REST code, details are available in `ApiError.description`.
 
-После потери соединения или HTTP 5xx без кода REST клиент может повторить только чтение. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор записи в пределах бюджета попыток. Если результат записи неизвестен, перед ручным повтором проверьте состав шаблона через `list`.
+After a dropped connection or HTTP 5xx without a REST code, the client can retry only reads. An explicit `QUERY_LIMIT_EXCEEDED` rejection allows a write to be retried within the attempt budget. If the result of a write is unknown, check the set of fields in the preset with `list` before a manual retry.

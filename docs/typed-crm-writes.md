@@ -1,17 +1,17 @@
-# Изменение сделки и удаление записей CRM в REST 3.0
+# Updating a deal and deleting CRM records in REST 3.0
 
-Включите Cargo feature `typed` и используйте `client.crm()` с адресом REST 3.0 вида `/rest/api/…/`. Нужны скоуп `crm` и права на изменение или удаление соответствующей записи.
+Enable the `typed` Cargo feature and use `client.crm()` with a REST 3.0 endpoint of the form `/rest/api/…/`. You need the `crm` scope and permission to change or delete the record in question.
 
-| Вызов SDK | Метод REST 3.0 | Тело POST |
+| SDK call | REST 3.0 method | POST body |
 | --- | --- | --- |
-| `deal_update(id, &fields)` | [crm.deal.update](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-update-rest-v3.html) | `{"id":42,"fields":{"opened":false}}` |
-| `deal_delete(id)` | [crm.deal.delete](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) | `{"id":42}` |
-| `contact_delete(id)` | [crm.contact.delete](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) | `{"id":42}` |
-| `company_delete(id)` | [crm.company.delete](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) | `{"id":42}` |
+| `deal_update(id, &fields)` | [crm.deal.update](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-update-rest-v3.html) | `{"id":42,"fields":{"opened":false}}` |
+| `deal_delete(id)` | [crm.deal.delete](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) | `{"id":42}` |
+| `contact_delete(id)` | [crm.contact.delete](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) | `{"id":42}` |
+| `company_delete(id)` | [crm.company.delete](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) | `{"id":42}` |
 
-Все четыре метода принимают положительный `bitrix24::Id` записи и отправляют его числом. Для адреса REST v1 SDK возвращает `Error::V1Unsupported`, для нулевого ID на REST 3.0 — `Error::Params`. В обоих случаях HTTP-запрос не отправляется.
+All four methods take the positive `bitrix24::Id` of the record and send it as a number. For a REST v1 endpoint, the SDK returns `Error::V1Unsupported`. For a zero ID on REST 3.0, it returns `Error::Params`. In both cases, no HTTP request is sent.
 
-## Изменить сделку
+## Update a deal
 
 ```no_run
 use bitrix24::typed::crm::DealFields;
@@ -28,12 +28,12 @@ async fn move_to_default_pipeline(client: &Client, deal_id: Id) -> Result<bool> 
 }
 ```
 
-- `None` пропускает поле. Существующее значение сохраняется. Явные `false`, ноль и пустая строка передаются. У [полей сделки](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/fields-deal.html) значение `categoryId: 0` обозначает общую воронку.
-- Для дополнительных полей используйте `DealFields::extra`. Например, `fields.extra.insert("companyId".into(), serde_json::Value::Null)` снимает привязку к компании, а `fields.extra.insert("contactsId".into(), serde_json::json!([]))` очищает список контактов. При совпадении имён типизированное значение имеет приоритет.
-- При переносе сделки передавайте `categoryId` и `stageId` новой воронки вместе. Смена стадии может запустить автоматизацию. Если передать только стадию из другой воронки, сервер может вернуть `true` и оставить прежнюю стадию. Пустой объект `fields` или пустой `title` также могут дать `true` без изменений.
-- Для проверки результата вызовите `deal_get` с нужным набором полей. У прочитанной сделки пропуски и JSON `null` представлены как `None`. Исходная запись доступна через `Deal.raw` и может содержать персональные данные. Не выводите её в журнал.
+- `None` omits the field. The existing value is kept. Explicit `false`, zero and an empty string are passed. In the [deal fields](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/fields-deal.html), the value `categoryId: 0` stands for the general category (pipeline).
+- For additional fields, use `DealFields::extra`. For example, `fields.extra.insert("companyId".into(), serde_json::Value::Null)` removes the link to the company, and `fields.extra.insert("contactsId".into(), serde_json::json!([]))` clears the list of contacts. If the same key is set both in a typed field and in `extra`, the typed value takes precedence.
+- When you move a deal, pass `categoryId` and `stageId` of the new category together. A stage change can start automation. If you pass only a stage from another category, the server can return `true` and keep the deal in its previous stage. An empty `fields` object or an empty `title` can also give `true` without changes.
+- To check the result, call `deal_get` with the set of fields you need. In a deal that was read, omitted fields and JSON `null` are represented as `None`. The original record is available through `Deal.raw` and can contain personal data. Do not log it.
 
-## Удалить запись
+## Delete a record
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -43,8 +43,8 @@ async fn remove_contact(client: &Client, contact_id: Id) -> Result<bool> {
 }
 ```
 
-По [контракту удаления](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html) успешный ответ имеет вид `{"result":{"result":true}}`. Для обновления и удаления SDK возвращает `bitrix24::Result<bool>` и сохраняет вложенное `false` как `Ok(false)`. Удаление подтверждает только `Ok(true)`. Пропуск флага, плоский `{"result":true}`, `null`, массив и строка вместо логического значения приводят к `Error::Protocol`. Если сервер сообщил, что запись не найдена, SDK сохраняет ошибку REST и её код в `Error::Api`.
+According to the [deletion contract](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/items/crm-entity-delete-rest-v3.html), a successful response has the form `{"result":{"result":true}}`. For updates and deletions, the SDK returns `bitrix24::Result<bool>` and preserves a nested `false` as `Ok(false)`. Only `Ok(true)` confirms the deletion. A missing flag, a flat `{"result":true}`, `null`, an array and a string instead of a boolean value lead to `Error::Protocol`. If the server reported that the record was not found, the SDK keeps the REST error and its code in `Error::Api`.
 
-## Повторы
+## Retries
 
-Все четыре вызова используют стандартную политику записи клиента. После обрыва соединения или HTTP 502 без кода REST клиент не повторяет запрос автоматически. При явном отказе `QUERY_LIMIT_EXCEEDED` возможен повтор в пределах бюджета попыток. Перед ручным повтором проверьте текущее состояние записи.
+All four calls use the client's standard write policy. After a dropped connection or HTTP 502 without a REST code, the client does not retry the request automatically. On an explicit `QUERY_LIMIT_EXCEEDED` rejection, a retry is possible within the attempt budget. Before you retry manually, check the current state of the record.

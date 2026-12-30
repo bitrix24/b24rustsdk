@@ -1,6 +1,6 @@
-# Таймаут REST-вызова
+# REST call timeout
 
-`Client::with_call_timeout` возвращает копию клиента с тем же пулом соединений и той же сессией OAuth. Исходный клиент сохраняет свои настройки. По умолчанию общего таймаута нет.
+`Client::with_call_timeout` returns a copy of the client with the same connection pool and the same OAuth session. The original client keeps its settings. By default there is no overall timeout.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -17,19 +17,19 @@ async fn read(client: &Client) -> Result<()> {
 }
 ```
 
-У каждого вызова `call`, `call_opts`, `call_json`, типизированного метода и `call_multipart` свой срок. Он отсчитывается с начала выполнения подготовленного REST-запроса и включает все HTTP-попытки, чтение ответа, задержки между попытками, `Retry-After` и ожидание обновления OAuth. Синхронную подготовку параметров и преобразование результата таймер Tokio не прерывает.
+Each call of `call`, `call_opts`, `call_json`, a typed method and `call_multipart` has its own deadline. It is counted from the start of execution of the prepared REST request and includes all HTTP attempts, reading the response, delays between attempts, `Retry-After` and waiting for an OAuth refresh. The Tokio timer does not interrupt synchronous parameter preparation and result conversion.
 
-## Что происходит при истечении срока
+## What happens when the deadline expires
 
-`Error::CallTimeout { method, attempts, .. }` содержит имя метода и число начатых REST-попыток. Обмен OAuth в этот счётчик не входит. При `Duration::ZERO` корректный запрос завершается с `attempts = 0` до отправки. Ошибки локальной проверки параметров и метода сохраняются. Например, при OAuth v1 и v3 переданный вручную ключ `auth` на верхнем уровне JSON вызывает `Error::Params` даже при нулевом лимите.
+`Error::CallTimeout { method, attempts, .. }` contains the method name and the number of REST attempts started. An OAuth exchange is not included in this count. With `Duration::ZERO`, a valid request ends with `attempts = 0` before sending. Local validation errors for the parameters and the method are still returned. For example, with OAuth v1 and v3, a manually passed `auth` key at the top level of the JSON causes `Error::Params` even with a zero limit.
 
-После ожидания HTTP-ответа или обновления OAuth клиент сверяет время со сроком вызова. Если срок уже истёк, клиент возвращает `Error::CallTimeout`, даже когда ответ или ошибка уже готовы.
+After waiting for an HTTP response or an OAuth refresh, the client compares the time with the call deadline. If the deadline has already expired, the client returns `Error::CallTimeout`, even when a response or an error is already available.
 
-- **Запись.** SDK прекращает повторы даже при `CallOptions::idempotent()`. Если отправка началась, сервер мог выполнить запись. Сверьте результат перед повтором.
-- **OAuth.** Вызов прекращает ждать. Уже запущенное обновление сессии продолжается для остальных клиентов.
-- **Страницы.** В `pages` и `scan` каждая загрузка получает полный лимит, в том числе внутри одного `take`. Курсор, `total` и накопленные строки сохраняются. Повторите `take` или `next_page` на том же объекте. Через `pager = pager.with_page_timeout(duration)` можно изменить лимит следующих загрузок. Чтение буфера не требует запроса.
-- **Batch.** Каждая часть получает свой лимит. В `Error::Chunked` поле `source` содержит `CallTimeout`, а `partial` сохраняет подтверждённые результаты. У команд текущей части статус `NotSent` при нуле попыток и `Unknown` после начала отправки. Следующие части остаются `NotSent`.
+- **Writes.** The SDK stops retries even with `CallOptions::idempotent()`. If sending has started, the server may have performed the write. Reconcile the result before a retry.
+- **OAuth.** The call stops waiting. A session refresh that has already started continues for the other clients.
+- **Pages.** In `pages` and `scan`, each fetch gets the full limit, including fetches within one `take`. The cursor, `total` and accumulated rows are kept. Repeat `take` or `next_page` on the same object. Use `pager = pager.with_page_timeout(duration)` to change the limit of the following fetches. Reading the buffer needs no request.
+- **Batch.** Each chunk gets its own limit. In `Error::Chunked`, the `source` field contains `CallTimeout`, and `partial` keeps the confirmed results. Commands of the current chunk have the status `NotSent` with zero attempts and `Unknown` after sending has started. The following chunks stay `NotSent`.
 
-## Чем отличается таймаут HTTP-попытки
+## How the HTTP attempt timeout differs
 
-`ClientBuilder::timeout` ограничивает каждую попытку отдельно (по умолчанию 90 секунд). Если он истёк раньше общего срока, действует [обычная политика повторов](architecture-0.1.md#4-повторы-и-лимиты). При транспортной ошибке или HTTP 5xx без кода повторы разрешены только для идемпотентных вызовов. Типизированные чтения и обход страниц включают их автоматически. Верхнеуровневый `QUERY_LIMIT_EXCEEDED` допускает повтор и для записи. Общий срок при этом не сдвигается.
+`ClientBuilder::timeout` limits each attempt separately (90 seconds by default). If it expires before the overall deadline, the [regular retry policy](architecture-0.1.md#4-retries-and-limits) applies. After a transport error or HTTP 5xx without a code, retries are allowed only for idempotent calls. Typed reads and pagination enable them automatically. A top-level `QUERY_LIMIT_EXCEEDED` allows a retry for writes too. The overall deadline does not move in this case.

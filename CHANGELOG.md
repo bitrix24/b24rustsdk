@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The documentation on docs.rs covers every feature, including `typed`, `oauth`, `app`, `blocking`, `multipart` and `test-support`. The 0.1.0 and 0.2.0 pages show only the default API.
+- The documents in `docs/` are now in English.
 
 ## 0.2.0
 

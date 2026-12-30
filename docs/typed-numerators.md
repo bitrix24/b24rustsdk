@@ -1,18 +1,18 @@
-# Нумераторы документов CRM в REST v1
+# CRM document numerators in REST v1
 
-Включите Cargo feature `typed` и используйте `client.numerators()` с адресом REST v1. Типы доступны в `bitrix24::typed::numerators`. Для [методов нумераторов CRM](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/numerator/index.html) нужны скоуп `crm` и право изменять шаблоны генератора документов. На адресе REST v3 все пять методов возвращают `Error::V3Unsupported` до отправки запроса.
+Enable the `typed` Cargo feature and use `client.numerators()` with a REST v1 endpoint. The types are available in `bitrix24::typed::numerators`. The [CRM numerator methods](https://apidocs.bitrix24.com/api-reference/crm/document-generator/numerator/index.html) require the `crm` scope and permission to change document generator templates. With a REST v3 endpoint, all five methods return `Error::V3Unsupported` before sending a request.
 
-| Вызов SDK | Метод и параметры JSON | Успешный результат |
+| SDK call | Method and JSON parameters | Successful result |
 | --- | --- | --- |
-| `get(id)` | [crm.documentgenerator.numerator.get](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-get.html) принимает `id` | `Numerator` из `result.numerator` |
-| `list(&params)` | [crm.documentgenerator.numerator.list](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-list.html) принимает необязательный `start` | `ListResult` с записями из `result.numerators` |
-| `add(&fields)` | [crm.documentgenerator.numerator.add](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-add.html) требует `fields.name` и `fields.template`, допускает `fields.settings` | `Numerator` из `result.numerator` |
-| `update(id, &fields)` | [crm.documentgenerator.numerator.update](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-update.html) принимает `id` и объект `fields` с изменениями | `Numerator` непосредственно из `result` |
-| `delete(id)` | [crm.documentgenerator.numerator.delete](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-delete.html) принимает `id` | `()` только при явном `"result": null` |
+| `get(id)` | [crm.documentgenerator.numerator.get](https://apidocs.bitrix24.com/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-get.html) takes `id` | `Numerator` from `result.numerator` |
+| `list(&params)` | [crm.documentgenerator.numerator.list](https://apidocs.bitrix24.com/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-list.html) takes an optional `start` | `ListResult` with records from `result.numerators` |
+| `add(&fields)` | [crm.documentgenerator.numerator.add](https://apidocs.bitrix24.com/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-add.html) requires `fields.name` and `fields.template`, allows `fields.settings` | `Numerator` from `result.numerator` |
+| `update(id, &fields)` | [crm.documentgenerator.numerator.update](https://apidocs.bitrix24.com/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-update.html) takes `id` and a `fields` object with the changes | `Numerator` directly from `result` |
+| `delete(id)` | [crm.documentgenerator.numerator.delete](https://apidocs.bitrix24.com/api-reference/crm/document-generator/numerator/crm-document-generator-numerator-delete.html) takes `id` | `()` only for an explicit `"result": null` |
 
-## Прочитать все страницы
+## Read all pages
 
-Сервер выдаёт до 50 записей за запрос. Верхнеуровневое поле `total` относится только к текущей странице и может отсутствовать. Метод не возвращает курсор `next`. Когда в массиве ровно 50 записей, SDK вычисляет `next_start` как текущее смещение плюс 50. Короткая или пустая страница завершает обход. Если число записей кратно 50, потребуется ещё один запрос.
+The server returns up to 50 records per request. The top-level `total` field covers only the current page and can be absent. The method does not return a `next` cursor. When the array has exactly 50 records, the SDK computes `next_start` as the current offset plus 50. A short or empty page ends the pagination. If the number of records is a multiple of 50, one more request is needed.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -32,15 +32,15 @@ async fn all(client: &Client) -> Result<Vec<Numerator>> {
 }
 ```
 
-SDK читает `id` как число или десятичную строку и отправляет его числом. Для `get`, `update` и `delete` укажите положительный `bitrix24::Id`. В ответе `get` и `update` идентификатор должен совпасть с запрошенным, а `add` должен вернуть положительный идентификатор.
+The SDK reads `id` as a number or a decimal string and sends it as a number. For `get`, `update` and `delete`, specify a positive `bitrix24::Id`. In the `get` and `update` response, the identifier must match the requested one, and `add` must return a positive identifier.
 
-Пропущенные поля записи и JSON `null` дают `None`. Например, в списке может отсутствовать `code`, а в настройках счётчика — `length` и `padString`. Значения `0`, `false` и пустые строки сохраняются. Исходный JSON каждой записи и вложенных настроек доступен в `raw`. Не выводите его в журнал.
+Omitted record fields and JSON `null` become `None`. For example, `code` can be absent in a list, and `length` and `padString` can be absent in the counter settings. The values `0`, `false` and empty strings are preserved. The original JSON of each record and of the nested settings is available in `raw`. Do not log it.
 
-Если PHP вернул пустые настройки в виде `"settings": []`, SDK читает их так же, как `"settings": {}`. В обоих случаях `settings` содержит объект `Settings` с `sequence: None`, а `settings.raw` сохраняет исходный JSON. Непустой массив, например `"settings": [1]`, вызывает `Error::Protocol`.
+If PHP returned empty settings as `"settings": []`, the SDK reads them in the same way as `"settings": {}`. In both cases, `settings` contains a `Settings` object with `sequence: None`, and `settings.raw` keeps the original JSON. A non-empty array, for example `"settings": [1]`, causes `Error::Protocol`.
 
-## Создать нумератор
+## Create a numerator
 
-`NumeratorFields::new` задаёт имя и шаблон номера. SDK отклоняет пустые и состоящие из пробелов значения этих полей при создании. Плейсхолдер `{NUMBER}` обозначает значение счётчика. В примере нумерация начинается со 100, номер дополняется нулями до шести цифр, а счётчик сбрасывается каждый месяц.
+`NumeratorFields::new` sets the name and the number template. On creation, the SDK rejects empty and whitespace-only values of these fields. The `{NUMBER}` placeholder stands for the counter value. In the example, numbering starts at 100, the number is padded with zeros to six digits, and the counter resets every month.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -60,15 +60,15 @@ async fn create(client: &Client) -> Result<Numerator> {
     };
     let fields = NumeratorFields {
         settings: Some(SettingsInput { sequence }),
-        ..NumeratorFields::new("Счета", "INV-{NUMBER}")
+        ..NumeratorFields::new("Invoices", "INV-{NUMBER}")
     };
     client.numerators().add(&fields).await
 }
 ```
 
-`SettingsInput::sequence` передаётся под ключом `fields.settings.Bitrix_Main_Numerator_Generator_SequentNumberGenerator`. В ответе настройки доступны через `Numerator::settings` и `Settings::sequence`. Периодам `Day`, `Month`, `Year` соответствуют строки `day`, `month`, `year`. Чтобы отключить сброс, передайте `ResetPeriod::Disabled` (пустая строка). При чтении отключённый сброс может прийти как `null`. Незнакомый период читается как `ResetPeriod::Unknown`, исходная строка остается в `raw`. Записать `Unknown` нельзя: SDK вернет ошибку до отправки запроса.
+`SettingsInput::sequence` is passed under the key `fields.settings.Bitrix_Main_Numerator_Generator_SequentNumberGenerator`. In the response, the settings are available through `Numerator::settings` and `Settings::sequence`. The periods `Day`, `Month`, `Year` correspond to the strings `day`, `month`, `year`. To turn off the reset, pass `ResetPeriod::Disabled` (empty string). When read, a disabled reset can arrive as `null`. An unfamiliar period is read as `ResetPeriod::Unknown`, and the original string stays in `raw`. `Unknown` cannot be written: the SDK returns an error before sending the request.
 
-## Изменить шаблон номера
+## Change the number template
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -83,10 +83,10 @@ async fn change_template(client: &Client, id: Id) -> Result<Numerator> {
 }
 ```
 
-Значение `None` пропускает поле при отправке. Для дополнительных полей используйте `NumeratorFields::extra`. При совпадении ключа приоритет у типизированного значения.
+The value `None` omits the field when sending. For additional fields, use `NumeratorFields::extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence.
 
-Перед удалением проверьте связанные шаблоны документов. Несколько шаблонов могут использовать общий счётчик. После удаления шаблоны сохраняют прежний `numeratorId`, и для новых документов система использует нумератор по умолчанию, если он доступен. Номера созданных документов сохраняются.
+Before deletion, check the linked document templates. Several templates can use a shared counter. After deletion, the templates keep the previous `numeratorId`, and for new documents the system uses the default numerator if it is available. The numbers of documents already created are kept.
 
-## Ошибки и повторы
+## Errors and retries
 
-Чтения `get` и `list` используют `CallOptions::idempotent()`. После обрыва соединения или HTTP 5xx без кода REST клиент не повторяет `add`, `update` и `delete`. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах лимита попыток. При пустом коде REST подробности доступны в `err.api()` через поле `description`. При неоднозначном результате записи проверьте состояние нумератора перед ручным повтором.
+The reads `get` and `list` use `CallOptions::idempotent()`. After a dropped connection or HTTP 5xx without a REST code, the client does not retry `add`, `update` and `delete`. An explicit `QUERY_LIMIT_EXCEEDED` rejection can be retried within the attempt limit. If the REST code is empty, the details are available in `err.api()` through the `description` field. If the outcome of a write is ambiguous, check the state of the numerator before you retry manually.

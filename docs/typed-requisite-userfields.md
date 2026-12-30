@@ -1,20 +1,20 @@
-# Пользовательские поля реквизитов CRM в REST v1
+# CRM requisite user fields in REST v1
 
-Включите Cargo feature `typed`. Сервис `client.requisite_userfields()` управляет описаниями полей. Для доступа нужен скоуп `crm`. Читать поля может пользователь с правом чтения реквизитов, изменять их состав может администратор или пользователь с правом изменять настройки CRM.
+Enable the Cargo feature `typed`. The `client.requisite_userfields()` service manages field definitions. Access requires the `crm` scope. A user with permission to read requisites can read the fields. An administrator or a user with permission to change CRM settings can change the set of fields.
 
-| Вызов | Метод REST и параметры | Результат |
+| Call | REST method and parameters | Result |
 | --- | --- | --- |
-| `add(&fields)` | [crm.requisite.userfield.add](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/crm-requisite-userfield-add.html) принимает `fields` | Положительный `Id` поля |
-| `update(id, &fields)` | [crm.requisite.userfield.update](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/crm-requisite-userfield-update.html) принимает `id` и `fields` | `bool`, включая `false` |
-| `get(id)` | [crm.requisite.userfield.get](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/crm-requisite-userfield-get.html) принимает `id` | `UserField` с запрошенным ID |
-| `list(&params)` | [crm.requisite.userfield.list](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/crm-requisite-userfield-list.html) принимает `order` и `filter` | `ListResult` с полями `fields` и `total` |
-| `delete(id)` | [crm.requisite.userfield.delete](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/crm-requisite-userfield-delete.html) принимает `id` | `bool`, включая `false` |
+| `add(&fields)` | [crm.requisite.userfield.add](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/crm-requisite-userfield-add.html) takes `fields` | Positive `Id` of the field |
+| `update(id, &fields)` | [crm.requisite.userfield.update](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/crm-requisite-userfield-update.html) takes `id` and `fields` | `bool`, including `false` |
+| `get(id)` | [crm.requisite.userfield.get](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/crm-requisite-userfield-get.html) takes `id` | `UserField` with the requested ID |
+| `list(&params)` | [crm.requisite.userfield.list](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/crm-requisite-userfield-list.html) takes `order` and `filter` | `ListResult` with the fields `fields` and `total` |
+| `delete(id)` | [crm.requisite.userfield.delete](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/crm-requisite-userfield-delete.html) takes `id` | `bool`, including `false` |
 
-## Найти поле и прочитать подписи
+## Find a field and read its labels
 
-Метод `list` возвращает всю выборку одним запросом. Параметров `start` и `select` нет. Условия `Filter` проверяют точное равенство и объединяются по И. Префиксы операций и маски не поддерживаются. Указывайте полный `FIELD_NAME` с префиксом. Для сортировки доступны `ID`, `ENTITY_ID`, `FIELD_NAME`, `USER_TYPE_ID`, `XML_ID` и `SORT`. Порядок ключей задаёт их приоритет.
+The `list` method returns the whole result set in one request. There are no `start` and `select` parameters. `Filter` conditions check exact equality and are combined with AND. Operation prefixes and masks are not supported. Specify the full `FIELD_NAME` with its prefix. You can sort by `ID`, `ENTITY_ID`, `FIELD_NAME`, `USER_TYPE_ID`, `XML_ID` and `SORT`. The order of the keys sets their priority.
 
-В `list` подписи приходят строками только при заданном `filter.lang`. В `get` приходят переводы по языкам. Примеры выполняются на синтетических ответах локального HTTP-сервера.
+In `list`, labels arrive as strings only when `filter.lang` is set. In `get`, translations arrive by language. The examples run on synthetic responses from a local HTTP server.
 
 ```rust
 use bitrix24::Client;
@@ -54,25 +54,25 @@ if let Some(id) = result.fields.first().and_then(|field| field.id) {
 # }
 ```
 
-`result: []` означает, что совпадений нет. Отсутствующий `total` даёт `None`, нулевой — `Some(0)`. Если есть `next` или счётчик расходится с длиной массива, SDK возвращает `Error::Protocol`. Так же обрабатываются неверная форма ответа, повторяющиеся ID и несовпадения с ID из `get` или точного фильтра.
+`result: []` means that there are no matches. A missing `total` gives `None`, a zero one gives `Some(0)`. If `next` is present or the count differs from the array length, the SDK returns `Error::Protocol`. An invalid response shape, repeated IDs and mismatches with the ID from `get` or from an exact filter are handled the same way.
 
-Точный фильтр по коду допускает не больше одной строки даже в ответе без кода. Если строка содержит `FIELD_NAME`, SDK сверяет его с точным фильтром по коду. Несовпадение или повтор одного кода у разных ID вызывает `Error::Protocol`. В частичном ответе без кода `field_name` остаётся `None` даже при заданном фильтре.
+An exact filter by code allows at most one row, even in a response without the code. If a row contains `FIELD_NAME`, the SDK compares it with the exact filter by code. A mismatch, or the same code repeated under different IDs, causes `Error::Protocol`. In a partial response without the code, `field_name` stays `None` even when the filter is set.
 
-Числа и десятичные строки в `ID` и `SORT` читаются как `Id` и `SortIndex`. Пропуск необязательного свойства или `null` даёт `None`. Для `LIST: []` сохраняется `Some` с пустым вектором. Исходный JSON каждого поля и варианта, включая дополнительные свойства, доступен в `raw`. Не выводите его в журнал.
+Numbers and decimal strings in `ID` and `SORT` are read as `Id` and `SortIndex`. An omitted optional property or `null` gives `None`. For `LIST: []`, `Some` with an empty vector is preserved. The original JSON of each field and option, including additional properties, is available in `raw`. Do not log it.
 
-## Создать поле и изменить варианты
+## Create a field and change its options
 
-При создании укажите `FIELD_NAME` и `USER_TYPE_ID`. Код состоит из латинских букв, цифр и знаков подчёркивания. SDK проверяет длину после преобразования и передаёт код в исходном виде. Сервер приводит его к верхнему регистру. Все три написания `grade`, `UF_GRADE` и `UF_CRM_GRADE` дают `UF_CRM_GRADE`. Лимит в 50 символов включает префикс, на сам код остаётся 43 символа. Уникальность проверяет сервер.
+When creating a field, specify `FIELD_NAME` and `USER_TYPE_ID`. The code consists of Latin letters, digits and underscores. The SDK checks the length after conversion and sends the code in its original form. The server converts it to uppercase. All three spellings `grade`, `UF_GRADE` and `UF_CRM_GRADE` give `UF_CRM_GRADE`. The limit of 50 characters includes the prefix, which leaves 43 characters for the code itself. The server checks uniqueness.
 
-В [настройках шаблона](https://apidocs.bitrix24.ru/api-reference/crm/requisites/user-fields/index.html#types) доступны типы `string`, `boolean`, `double` и `datetime`. REST принимает также `enumeration`, `integer` и другие типы. Для показа в форме добавьте поле в [шаблон](typed-preset-fields.md) по полному коду. Значения передавайте по тому же коду в [реквизитах](typed-requisites.md).
+The [preset settings](https://apidocs.bitrix24.com/api-reference/crm/requisites/user-fields/index.html#types) offer the types `string`, `boolean`, `double` and `datetime`. REST also accepts `enumeration`, `integer` and other types. To show the field in the form, add it to a [preset](typed-preset-fields.md) by its full code. Pass values under the same code in [requisites](typed-requisites.md).
 
-При записи флаги принимают `YesNo`. В частности, `SHOW_FILTER = Y` сохраняется как режим `E`. Для поиска по сохранённому режиму используйте `FilterMode` с вариантами `Hidden` (N), `Exact` (I), `Mask` (E) и `Substring` (S). Для `boolean` сервер всегда сохраняет `MULTIPLE = N`, поэтому SDK отклоняет противоречащее этому значение `Y`.
+On write, flags take `YesNo`. In particular, `SHOW_FILTER = Y` is stored as mode `E`. To search by the stored mode, use `FilterMode` with the variants `Hidden` (N), `Exact` (I), `Mask` (E) and `Substring` (S). For `boolean`, the server always stores `MULTIPLE = N`, so the SDK rejects the contradictory value `Y`.
 
-Передавайте в `update` только изменения. Поля `ENTITY_ID`, `FIELD_NAME`, `USER_TYPE_ID` и `MULTIPLE` неизменяемы. Сервер устанавливает `ENTITY_ID = CRM_REQUISITE`. При создании `LABEL` заполняет недостающие подписи. При обновлении передайте конкретную подпись целиком. Если в её словаре пропустить язык, сервер очистит перевод на этом языке.
+Pass only the changes to `update`. The fields `ENTITY_ID`, `FIELD_NAME`, `USER_TYPE_ID` and `MULTIPLE` are immutable. The server sets `ENTITY_ID = CRM_REQUISITE`. On creation, `LABEL` fills in the missing labels. On update, pass each label you change in full, with all its languages. If you omit a language from its map, the server clears the translation in that language.
 
-Для [варианта списка](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-fields/crm-userfield-enumeration-fields.html) без ID требуется непустой `VALUE`. Для изменения или удаления укажите ID варианта. Пропущенные варианты сохраняются. При изменении передайте также исходный `XML_ID`, иначе сервер создаст новый. Получите его через `list`, поскольку `get` обычно возвращает варианты без внешнего кода.
+For an [enumeration option](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-fields/crm-userfield-enumeration-fields.html) without an ID, a nonempty `VALUE` is required. To change or delete an option, specify its ID. Omitted options are kept. When changing an option, also pass its original `XML_ID`, otherwise the server generates a new `XML_ID`. Get it with `list`, because `get` usually returns options without the external code.
 
-**Удаление поля стирает его значения во всех реквизитах.** Пример удаляет только что созданное тестовое поле.
+**Deleting a field erases its values in all requisites.** The example deletes only the test field it has just created.
 
 ```rust
 use bitrix24::Client;
@@ -89,13 +89,13 @@ use bitrix24::typed::requisite_userfields::{EnumValue, FieldValues, YesNo};
 # }
 let api = client.requisite_userfields();
 let mut fields = FieldValues::new("grade", "enumeration");
-fields.label = Some("Вид".into());
+fields.label = Some("Grade".into());
 fields.show_filter = Some(YesNo::Yes);
-fields.list = Some(vec![EnumValue::new("Основной")]);
+fields.list = Some(vec![EnumValue::new("Main")]);
 let id = api.add(&fields).await?;
 
 let patch = FieldValues {
-    list: Some(vec![EnumValue::new("Дополнительный")]),
+    list: Some(vec![EnumValue::new("Additional")]),
     sort: Some(0),
     ..Default::default()
 };
@@ -106,6 +106,6 @@ let deleted = api.delete(id).await?;
 # }
 ```
 
-Настройки типа передавайте в `settings`, дополнительные свойства поля и варианта — в `extra`. При совпадении ключей приоритет у типизированного значения. SDK сохраняет нули и `false`, а проверку поддержки конкретного типа и его дополнительных настроек выполняет сервер.
+Pass type settings in `settings`, and additional field and option properties in `extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The SDK preserves zeros and `false`. The server checks whether a specific type and its additional settings are supported.
 
-Клиент REST v3 возвращает `Error::V3Unsupported` до проверки параметров. Ошибки параметров, включая нулевой ID и пустое изменение, дают `Error::Params` до HTTP. Ответ `false` на изменение или удаление сохраняется. При неоднозначном исходе запроса клиент может повторить только `get` и `list`. При явном отказе до выполнения применяется общая политика повторов SDK. Перед ручным повтором записи проверьте состояние поля. Если сервер не сохранил варианты списка, само поле уже могло быть создано.
+A REST v3 client returns `Error::V3Unsupported` before it checks the parameters. Parameter errors, including a zero ID and an empty change, give `Error::Params` before any HTTP request. A `false` response to an update or deletion is preserved. When the outcome of a request is ambiguous, the client can retry only `get` and `list`. On an explicit rejection before execution, the general SDK retry policy applies. Before manually retrying a write, check the state of the field. If the server did not save the enumeration options, the field itself may already have been created.

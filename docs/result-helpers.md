@@ -1,10 +1,10 @@
-# Как прочитать вложенное значение из ответа
+# How to read a nested value from a response
 
-Методы `CallResult` работают с полем `result`. Те же функции в `bitrix24::lookup` принимают `&RawValue` и подходят для строки типизированного ответа, результата команды batch или уже найденного фрагмента. Дополнительные возможности Cargo включать не нужно.
+The `CallResult` methods work with the `result` field. The same functions in `bitrix24::lookup` take `&RawValue` and are suitable for a row of a typed response, the result of a batch command or a fragment you have already found. You do not need to enable additional Cargo features.
 
-## Путь по объектам и массивам
+## Path through objects and arrays
 
-`Key` задаёт буквальное имя поля, `Index` — позицию в массиве с нуля. `Key("0")` и `Index(0)` различаются. Точки и косые черты внутри имени остаются частью ключа. Пустой путь возвращает исходное значение.
+`Key` sets a literal field name, `Index` sets a zero-based position in an array. `Key("0")` and `Index(0)` are different. Dots and slashes inside a name remain part of the key. An empty path returns the original value.
 
 ```rust
 use bitrix24::lookup::{self, Kind, Segment::{Index, Key}};
@@ -25,21 +25,21 @@ assert!(lookup::path(row, &[Key("missing")])?.is_none());
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-Путь возвращает `Result<Option<&RawValue>, LookupError>`. При отсутствии ключа, выходе за границы массива или несовпадении типа контейнера вы получите `Ok(None)`. Для явного JSON `null` вернётся `Ok(Some(...))`. Ссылка заимствует часть исходного JSON. Сохраняются все цифры, запись экспоненты и экранирование строк.
+A path returns `Result<Option<&RawValue>, LookupError>`. If the key is missing, the index is out of bounds or the container type does not match, you get `Ok(None)`. An explicit JSON `null` returns `Ok(Some(...))`. The reference borrows part of the original JSON. All digits, exponent notation and string escaping are preserved.
 
-Каждый вызов с `Index(i)` читает массив заново от начала до нужного элемента. Чтобы обойти все строки большого массива, разберите его один раз: `serde_json::from_str::<Vec<&RawValue>>(raw.get())` вернёт ссылки на все элементы за один проход.
+Each call with `Index(i)` reads the array again from the start to the required element. To go through all rows of a large array, parse it once: `serde_json::from_str::<Vec<&RawValue>>(raw.get())` returns references to all elements in one pass.
 
-`kind` различает `Null`, `Bool`, `Number`, `String`, `Array` и `Object`. Для объекта `keys` возвращает имена в лексикографическом порядке, для пустого объекта — пустой список, для остальных типов — `None`.
+`kind` distinguishes `Null`, `Bool`, `Number`, `String`, `Array` and `Object`. For an object, `keys` returns the names in lexicographic order, for an empty object an empty list, and for other types `None`.
 
-## Выбор режима поиска
+## Choose a lookup mode
 
-| Метод | Как сравнивает имена |
+| Method | How it compares names |
 | --- | --- |
-| `path` | Точное совпадение после декодирования JSON |
-| `path_ignore_ascii_case` | Игнорирует регистр букв ASCII |
-| `path_fold` | Игнорирует регистр ASCII и символы `_`, как `UnwrapFold` в Go SDK |
+| `path` | Exact match after JSON decoding |
+| `path_ignore_ascii_case` | Ignores the case of ASCII letters |
+| `path_fold` | Ignores ASCII case and `_` characters, like `UnwrapFold` in the Go SDK |
 
-В каждом объекте сначала проверяется точное имя. Если его нет и подходят несколько имён, поиск возвращает `LookupError::AmbiguousKey`. Дефисы, цифры и регистр букв за пределами ASCII всегда значимы.
+In each object, the exact name is checked first. If it is missing and several names match, the lookup returns `LookupError::AmbiguousKey`. Hyphens, digits and the case of non-ASCII letters are always significant.
 
 ```rust
 use bitrix24::lookup::{self, LookupError, Segment::Key};
@@ -55,9 +55,9 @@ assert_eq!(files.get(), "[3]");
 # Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-Повтор одного и того же ключа после декодирования, например `"id"` и `"\u0069d"`, даёт `LookupError::DuplicateKey`. Это касается любого ключа в объекте, который просматривает `keys` или шаг `Key`, даже если искали другое поле. Внутри конечного фрагмента и соседних веток поиск ключи не проверяет. Ошибка декодирования контейнера даёт `LookupError::InvalidContainer`.
+Repeating the same key after decoding, for example `"id"` and `"\u0069d"`, gives `LookupError::DuplicateKey`. This applies to any key in an object examined by `keys` or a `Key` step, even if you were looking for another field. The lookup does not check keys inside the final fragment or in neighboring branches. A container decoding error gives `LookupError::InvalidContainer`.
 
-## Пример с CallResult
+## Example with CallResult
 
 ```rust
 use bitrix24::{CallResult, Id, Result};
@@ -73,4 +73,4 @@ fn first_id(reply: &CallResult) -> Result<Option<Id>> {
 }
 ```
 
-Оператор `?` преобразует `LookupError` в `bitrix24::Error::Protocol`. Для отдельной обработки неоднозначности перехватите ошибку до преобразования. Прежние `decode`, `unwrap_key` и `is_empty` сохраняют своё поведение. Для проверки дубликатов используйте `path`.
+The `?` operator converts `LookupError` to `bitrix24::Error::Protocol`. To handle ambiguity separately, catch the error before the conversion. The earlier `decode`, `unwrap_key` and `is_empty` keep their behavior. To check for duplicates, use `path`.

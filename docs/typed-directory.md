@@ -1,20 +1,20 @@
-# Пользователи и подразделения в REST v1
+# Users and departments in REST v1
 
-Включите Cargo feature `typed` и передайте в примеры настроенный `bitrix24::Client` для REST v1. Если URL задаёт REST v3, все восемь вызовов возвращают `Error::V3Unsupported` с именем метода до отправки HTTP-запроса.
+Enable the `typed` Cargo feature and pass a configured `bitrix24::Client` for REST v1 to the examples. If the URL is for REST v3, all eight calls return `Error::V3Unsupported` with the method name before sending an HTTP request.
 
-## Пользователи
+## Users
 
-Методы доступны через `client.user()`. Для поиска и чтения полей нужен один из скоупов `user`, `user_brief`, `user_basic`. От скоупа зависит, какие поля доступны. Для проверки прав администратора нужен `basic`.
+The methods are available through `client.user()`. Searching and reading fields require one of the scopes `user`, `user_brief`, `user_basic`. The scope determines which fields are available. Checking administrator permissions requires `basic`.
 
-| Метод SDK | Метод REST и параметры | Значение в `bitrix24::Result` |
+| SDK method | REST method and parameters | Value in `bitrix24::Result` |
 | --- | --- | --- |
-| `search(&user::SearchParams)` | [user.search](https://apidocs.bitrix24.ru/api-reference/user/user-search.html) принимает `FILTER`, `sort`, `order`, `select`, `ADMIN_MODE`, `IMAGE_RESIZE`, `start` | `user::GetResult` с `users: Vec<User>`, `next`, `total` |
-| `fields()` | [user.fields](https://apidocs.bitrix24.ru/api-reference/user/user-fields.html) без параметров | `BTreeMap<String, String>` с кодами и названиями полей, включая доступные `UF_USR_*` |
-| `admin()` | [user.admin](https://apidocs.bitrix24.ru/api-reference/common/users/user-admin.html) без параметров | `bool` для текущего пользователя |
+| `search(&user::SearchParams)` | [user.search](https://apidocs.bitrix24.com/api-reference/user/user-search.html) takes `FILTER`, `sort`, `order`, `select`, `ADMIN_MODE`, `IMAGE_RESIZE`, `start` | `user::GetResult` with `users: Vec<User>`, `next`, `total` |
+| `fields()` | [user.fields](https://apidocs.bitrix24.com/api-reference/user/user-fields.html) without parameters | `BTreeMap<String, String>` with field codes and names, including the available `UF_USR_*` |
+| `admin()` | [user.admin](https://apidocs.bitrix24.com/api-reference/common/users/user-admin.html) without parameters | `bool` for the current user |
 
-Для сортировки в `user.search` и `user.get` задавайте вместе `sort` и `order`. См. [описание параметров user.get](https://apidocs.bitrix24.ru/api-reference/user/user-get.html).
+To sort in `user.search` and `user.get`, set `sort` and `order` together. See the [description of user.get parameters](https://apidocs.bitrix24.com/api-reference/user/user-get.html).
 
-`SearchParams::find` передаёт в `FILTER` только `FIND`. Поиск охватывает имя, фамилию, отчество, должность и название подразделения. Для поиска по отдельным полям используйте `SearchFilter::Fields`.
+`SearchParams::find` passes only `FIND` in `FILTER`. The search covers the first name, last name, middle name (`SECOND_NAME`), position and department name. To search by individual fields, use `SearchFilter::Fields`.
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -29,8 +29,8 @@ async fn find_people(client: &Client, text: &str) -> Result<GetResult> {
 
 async fn find_writers(client: &Client) -> Result<GetResult> {
     let fields = SearchFields {
-        work_position: Some("Редактор".into()),
-        department_name: Some("Документация".into()),
+        work_position: Some("Editor".into()),
+        department_name: Some("Documentation".into()),
         user_type: Some(UserType::Employee),
         ..Default::default()
     };
@@ -41,21 +41,21 @@ async fn find_writers(client: &Client) -> Result<GetResult> {
 }
 ```
 
-В `SearchFields` также доступны `name`, `last_name` и `second_name`. Для `USER_TYPE` выберите `Employee`, `Extranet` или `Email`. Дополнительные условия [user.get](https://apidocs.bitrix24.ru/api-reference/user/user-get.html) передавайте через `extra`. При совпадении ключей приоритет у типизированного поля. Ключ `FIND` в `extra` вызывает `Error::Params`. Поиск наследует у `user.get` размер фотографии `image_resize` и режим `start: Some(-1)` без подсчёта общего числа записей.
+`SearchFields` also has `name`, `last_name` and `second_name`. For `USER_TYPE`, choose `Employee`, `Extranet` or `Email`. Pass additional [user.get](https://apidocs.bitrix24.com/api-reference/user/user-get.html) conditions through `extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The `FIND` key in `extra` causes `Error::Params`. From `user.get`, the search inherits the photo size `image_resize` and the `start: Some(-1)` mode, which does not count the total number of records.
 
-## Подразделения
+## Departments
 
-Методы доступны через `client.department()` со скоупом `department`. Для записи нужны права на изменение структуры компании. Параметры передаются на верхнем уровне JSON.
+The methods are available through `client.department()` with the `department` scope. Writing requires permission to change the company structure. The parameters are passed at the top level of the JSON.
 
-| Метод SDK | Метод REST и параметры | Значение в `bitrix24::Result` |
+| SDK method | REST method and parameters | Value in `bitrix24::Result` |
 | --- | --- | --- |
-| `get(&department::GetParams)` | [department.get](https://apidocs.bitrix24.ru/api-reference/departments/department-get.html) принимает `ID`, `NAME`, `PARENT`, `UF_HEAD`, `SORT`, `sort`, `order`, `start` | `department::GetResult` с `departments: Vec<Department>`, `next`, `total` |
-| `fields()` | [department.fields](https://apidocs.bitrix24.ru/api-reference/departments/department-fields.html) без параметров | `BTreeMap<String, String>` с кодами и названиями полей |
-| `add(&department::AddParams)` | [department.add](https://apidocs.bitrix24.ru/api-reference/departments/department-add.html) требует `NAME` и `PARENT`, дополнительно принимает `SORT` и `UF_HEAD` | Положительный `Id` созданного подразделения |
-| `update(id, &department::UpdateParams)` | [department.update](https://apidocs.bitrix24.ru/api-reference/departments/department-update.html) требует `ID`, принимает изменения `NAME`, `PARENT`, `SORT`, `UF_HEAD` | `bool` |
-| `delete(id)` | [department.delete](https://apidocs.bitrix24.ru/api-reference/departments/department-delete.html) требует `ID` | `bool` |
+| `get(&department::GetParams)` | [department.get](https://apidocs.bitrix24.com/api-reference/departments/department-get.html) takes `ID`, `NAME`, `PARENT`, `UF_HEAD`, `SORT`, `sort`, `order`, `start` | `department::GetResult` with `departments: Vec<Department>`, `next`, `total` |
+| `fields()` | [department.fields](https://apidocs.bitrix24.com/api-reference/departments/department-fields.html) without parameters | `BTreeMap<String, String>` with field codes and names |
+| `add(&department::AddParams)` | [department.add](https://apidocs.bitrix24.com/api-reference/departments/department-add.html) requires `NAME` and `PARENT`, and also takes `SORT` and `UF_HEAD` | Positive `Id` of the created department |
+| `update(id, &department::UpdateParams)` | [department.update](https://apidocs.bitrix24.com/api-reference/departments/department-update.html) requires `ID`, takes changes to `NAME`, `PARENT`, `SORT`, `UF_HEAD` | `bool` |
+| `delete(id)` | [department.delete](https://apidocs.bitrix24.com/api-reference/departments/department-delete.html) requires `ID` | `bool` |
 
-Чтобы получить корневое подразделение, передайте `parent_id: Some(Id(0))`. Для дочерних подразделений укажите ID родителя. В `GetParams` поле `sort` задаёт ключ сортировки через `SortField`. Поле `sort_filter` отправляет числовой фильтр `SORT`. По документации портал принимает этот фильтр, но не применяет его.
+To get the root department, pass `parent_id: Some(Id(0))`. For child departments, specify the parent ID. In `GetParams`, the `sort` field sets the sort key through `SortField`. The `sort_filter` field sends the numeric `SORT` filter. According to the documentation, the portal accepts this filter but does not apply it.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -73,7 +73,7 @@ async fn children(client: &Client, parent: Id, start: Option<u64>) -> Result<Get
 }
 ```
 
-При обновлении `None` сохраняет текущее значение. Чтобы снять руководителя, передайте `head_id: Some(Id(0))`. Примеры записи выполняют отдельные операции.
+On update, `None` keeps the current value. To remove the head, pass `head_id: Some(Id(0))`. The write examples perform separate operations.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -82,7 +82,7 @@ use bitrix24::typed::department::{AddParams, UpdateParams};
 async fn create_team(client: &Client, parent: Id, head: Id) -> Result<Id> {
     client.department().add(&AddParams {
         head_id: Some(head),
-        ..AddParams::new("Документация", parent)
+        ..AddParams::new("Documentation", parent)
     }).await
 }
 
@@ -94,10 +94,10 @@ async fn clear_head(client: &Client, team: Id) -> Result<bool> {
 }
 ```
 
-## Страницы, поля и повторы
+## Pages, fields and retries
 
-- `user.search` и `department.get` возвращают [одну страницу](https://apidocs.bitrix24.ru/settings/how-to-call-rest-api/list-methods-pecularities.html) до 50 записей. Пустой массив даёт пустой вектор. Для следующей страницы повторите запрос с теми же условиями и передайте `next` в `start`. У поиска пользователей смещение имеет тип `i64`, используйте `i64::try_from` для преобразования из `u64`.
-- SDK читает `next` и `total` из внешнего объекта ответа. Оба поля имеют тип `Option<u64>`. Отсутствие `next` означает конец списка. Нулевое значение остаётся `Some(0)`. Для ID и метаданных допустимы числа и десятичные строки. При отправке SDK кодирует ID числом.
-- В `User` и `Department` пропущенное поле или JSON `null` дают `None`. У корня обычно нет `PARENT`. При отсутствии руководителя `UF_HEAD` может отсутствовать или содержать `"0"`, тогда `head_id` равен `Some(Id(0))`. В `raw` доступен исходный JSON строки вместе с неизвестными полями. Он может содержать персональные данные.
-- `user.admin`, `department.update` и `department.delete` читают логическое значение прямо из `result`, включая `false`. Строка `"true"` и числовые флаги вызывают ошибку.
-- Чтения используют `CallOptions::idempotent()`. Для `add`, `update` и `delete` действует `CallOptions::default()`. Клиент может повторить запрос при верхнеуровневой ошибке `QUERY_LIMIT_EXCEEDED` в пределах лимита попыток. После обрыва соединения или HTTP 5xx без кода ошибки клиент автоматически повторяет только чтения. Перед ручным повтором записи проверьте состояние подразделения.
+- `user.search` and `department.get` return [one page](https://apidocs.bitrix24.com/settings/how-to-call-rest-api/list-methods-pecularities.html) of up to 50 records. An empty array gives an empty vector. For the next page, repeat the request with the same conditions and pass `next` in `start`. In user search, the offset has the `i64` type. Use `i64::try_from` to convert it from `u64`.
+- The SDK reads `next` and `total` from the outer response object. Both fields have the `Option<u64>` type. An absent `next` means the end of the list. A zero value stays `Some(0)`. For IDs and metadata, numbers and decimal strings are allowed. When sending, the SDK encodes an ID as a number.
+- In `User` and `Department`, an omitted field or JSON `null` becomes `None`. The root usually has no `PARENT`. If there is no head, `UF_HEAD` can be absent or contain `"0"`, in which case `head_id` is `Some(Id(0))`. `raw` contains the original JSON of the row together with unknown fields. It can contain personal data.
+- `user.admin`, `department.update` and `department.delete` read a boolean value directly from `result`, including `false`. The string `"true"` and numeric flags cause an error.
+- Reads use `CallOptions::idempotent()`. `add`, `update` and `delete` follow `CallOptions::default()`. The client can retry a request on a top-level `QUERY_LIMIT_EXCEEDED` error within the attempt limit. After a dropped connection or HTTP 5xx without an error code, the client automatically retries only reads. Before you retry a write manually, check the state of the department.

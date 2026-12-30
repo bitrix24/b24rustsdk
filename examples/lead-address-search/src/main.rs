@@ -1,6 +1,6 @@
 //! Find leads by a city mask with `bitrix24` from crates.io.
 //!
-//!     cargo run --locked -- 'Бор%' 11 12 13
+//!     cargo run --locked -- 'York%' 11 12 13
 //!
 //! Set `B24_WEBHOOK_URL` to a REST v3 webhook with the `crm` scope:
 //! `https://example.bitrix24.com/rest/api/1/TOKEN/`. The numbers are the lead
@@ -56,14 +56,14 @@ mod tests {
         let found = Reply::ok(json!({"items":[{"id":11},{"id":"12"}]}));
         portal.enqueue(V3, "crm.lead.list", found).unwrap();
         let client = portal.client(V3).unwrap();
-        let ids = find_by_city(&client, "Бор%", &[11, 12, 13]).await.unwrap();
+        let ids = find_by_city(&client, "York%", &[11, 12, 13]).await.unwrap();
         assert_eq!(ids, [Id(11), Id(12)]);
         let calls = portal.calls_to(V3, "crm.lead.list");
         assert_eq!(
             calls[0].params,
             json!({
                 "select":["id"],
-                "filter":[["id","in",[11,12,13]],["address.city","like","Бор%"]],
+                "filter":[["id","in",[11,12,13]],["address.city","like","York%"]],
                 "order":{"id":"ASC"},
                 "pagination":{"limit":1000}
             })

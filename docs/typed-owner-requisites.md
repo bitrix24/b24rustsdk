@@ -1,18 +1,18 @@
-# Реквизиты компании и контакта в REST 3.0
+# Company and contact requisites in REST 3.0
 
-Включите feature `typed` и используйте клиент с адресом `/rest/api/…/` и доступом к `crm`. Выберите `Owner::Company` для компании или `Owner::Contact` для контакта. От выбора зависят сегмент пути и имя поля владельца. Все запросы отправляются как JSON через POST. На REST v1 SDK возвращает `Error::V1Unsupported` до отправки.
+Enable the `typed` feature and use a client with a `/rest/api/…/` endpoint and access to `crm`. Select `Owner::Company` for a company or `Owner::Contact` for a contact. The choice determines the path segment and the name of the owner field. All requests are sent as JSON over POST. On REST v1, the SDK returns `Error::V1Unsupported` before sending.
 
-| Метод | Параметры REST | Результат в `bitrix24::Result` |
+| Method | REST parameters | Result in `bitrix24::Result` |
 | --- | --- | --- |
-| [`get(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-get-rest-v3.html) | ID реквизита в `id`, необязательный `select` | `Requisite` из `result.item` |
-| [`list(&params)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-list-rest-v3.html) | Фильтр по владельцу, необязательные `select`, `order`, `pagination` | Одна страница `Vec<Requisite>` из `result.items` |
-| [`add(owner_id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-add-rest-v3.html) | В `fields` обязательны владелец, `presetId` и `name` | Положительный `Id` из `result.id` |
-| [`update(id, &fields)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-update-rest-v3.html) | ID реквизита и объект `fields` с изменениями | `bool` из `result.result`, включая `false` |
-| [`delete(id)`](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/crm-entity-requisite-delete-rest-v3.html) | ID реквизита | `bool` из `result.result`, включая `false` |
+| [`get(&params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-get-rest-v3.html) | Requisite ID in `id`, optional `select` | `Requisite` from `result.item` |
+| [`list(&params)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-list-rest-v3.html) | Filter by owner, optional `select`, `order`, `pagination` | One page `Vec<Requisite>` from `result.items` |
+| [`add(owner_id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-add-rest-v3.html) | The owner, `presetId` and `name` are required in `fields` | Positive `Id` from `result.id` |
+| [`update(id, &fields)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-update-rest-v3.html) | Requisite ID and the `fields` object with changes | `bool` from `result.result`, including `false` |
+| [`delete(id)`](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/crm-entity-requisite-delete-rest-v3.html) | Requisite ID | `bool` from `result.result`, including `false` |
 
-## Прочитать реквизит и страницу
+## Read a requisite and a page
 
-`ListParams::new` принимает ID владельца. SDK формирует единственное условие фильтра, например `[["companyId","=",17]]` для компании. Для контакта ключ меняется на `contactId`. Сортировка доступна только по `id`. Для следующей страницы увеличивайте `offset`. Значение `limit` должно быть положительным, по умолчанию сервер возвращает до 50 записей. Поле `page` оставьте пустым.
+`ListParams::new` takes the owner ID. The SDK builds the only filter condition, for example `[["companyId","=",17]]` for a company. For a contact, the key changes to `contactId`. Sorting is available only by `id`. For the next page, increase `offset`. The value of `limit` must be positive. By default, the server returns up to 50 records. Leave the `page` field empty.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -38,11 +38,11 @@ async fn contact_record(client: &Client, requisite_id: Id) -> Result<Requisite> 
 }
 ```
 
-Без `select` ожидается `id`. Явная выборка может его исключить. Отсутствующие поля и `null` дают `None`. SDK проверяет положительные ID реквизита, владельца и шаблона, а также соответствие полученных ID запросу. Исходный объект со всеми неизвестными полями доступен в `raw`. Он может содержать персональные данные. Не записывайте его в журнал.
+Without `select`, `id` is expected. An explicit selection can exclude it. Absent fields and `null` give `None`. The SDK checks that the IDs of the requisite, owner and preset are positive, and that the received IDs match the request. The original object with all unknown fields is available in `raw`. It can contain personal data. Do not log it.
 
-## Создать и изменить реквизит
+## Create and update a requisite
 
-Выберите шаблон, подходящий владельцу. Сверьте его состав со [справочником полей](https://apidocs.bitrix24.ru/api-reference/crm/rest-v3/requisites/index.html). Дополнительные поля шаблона передавайте через `extra` в camelCase. При совпадении ключа приоритет у типизированного значения. Состав шаблона проверяет сервер.
+Choose a preset that suits the owner. Check its set of fields against the [field reference](https://apidocs.bitrix24.com/api-reference/crm/rest-v3/requisites/index.html). Pass additional preset fields through `extra` in camelCase. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. The server checks the set of fields in the preset.
 
 ```no_run
 use bitrix24::{Client, Id, Result};
@@ -50,20 +50,20 @@ use bitrix24::typed::crm::requisites::{Owner, records::RequisiteFields};
 use serde_json::json;
 
 async fn create(client: &Client, company_id: Id, preset_id: Id) -> Result<Id> {
-    let mut fields = RequisiteFields::new(preset_id, "Основной");
+    let mut fields = RequisiteFields::new(preset_id, "Main");
     fields.extra.insert("vatNumber".into(), json!("EXAMPLE"));
     client.crm().requisites(Owner::Company).add(company_id, &fields).await
 }
 
 async fn rename(client: &Client, requisite_id: Id) -> Result<bool> {
     let fields = RequisiteFields {
-        name: Some("Для договоров".into()),
+        name: Some("For contracts".into()),
         ..Default::default()
     };
     client.crm().requisites(Owner::Company).update(requisite_id, &fields).await
 }
 ```
 
-Для создания передайте ID владельца отдельно. При обновлении владелец сохраняется, шаблон можно сменить. Пустое имя недопустимо. Поля со значением `None` пропускаются, а для явного `null` у допускающего его поля используйте `extra`. Адреса и банковские реквизиты записываются отдельными методами. Удаление реквизита удаляет и связанные с ним адреса и банковские реквизиты.
+For creation, pass the owner ID separately. On update, the owner is kept, and the preset can be changed. An empty name is not allowed. Fields with the value `None` are omitted. To send an explicit `null` for a field that allows it, use `extra`. Addresses and bank details are written with separate methods. Deleting a requisite also deletes the addresses and bank details linked to it.
 
-Чтения используют `CallOptions::idempotent()`. При потере ответа или HTTP 5xx без кода REST запись автоматически не повторяется. Сверьте состояние перед ручным повтором. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах бюджета попыток.
+Reads use `CallOptions::idempotent()`. On a lost response or HTTP 5xx without a REST code, a write is not retried automatically. Check the state before a manual retry. An explicit `QUERY_LIMIT_EXCEEDED` rejection allows a retry within the attempt budget.

@@ -1,8 +1,8 @@
-# Обход списков и ID команд в REST v1
+# Pagination and command IDs in REST v1
 
-## Имя параметра смещения
+## Offset parameter name
 
-Обычный `client.pages(method, &params)` использует `start`. Если метод принимает смещение в другом поле, передайте его имя в `pages_with_cursor`. В обоих случаях клиент берёт следующее смещение из `next` ответа. Вычислять его по числу полученных строк нельзя. Например, [список коллег](https://apidocs.bitrix24.ru/api-reference/chats/departments/im-department-colleagues-list.html) принимает `OFFSET` и по умолчанию возвращает ID.
+The regular `client.pages(method, &params)` uses `start`. If a method takes the offset in another field, pass its name to `pages_with_cursor`. In both cases, the client takes the next offset from `next` in the response. Do not calculate it from the number of rows received. For example, the [list of colleagues](https://apidocs.bitrix24.com/api-reference/chats/departments/im-department-colleagues-list.html) takes `OFFSET` and returns IDs by default.
 
 ```no_run
 use bitrix24::{Client, Pager, Result};
@@ -16,14 +16,14 @@ fn colleagues(client: &Client) -> Result<Pager> {
 }
 ```
 
-- Имя соответствует `[A-Za-z_][A-Za-z0-9_]*`. Имена `auth`, `filter`, `order`, `sort` и `select` зарезервированы в любом регистре.
-- Начальное смещение задаётся в выбранном поле числом или строкой из десятичных цифр в диапазоне `u64`. По умолчанию отправляется ноль. Ключ ищется без учёта регистра, а в запросе пишется именно так, как указано в третьем аргументе.
-- При выборе другого курсора уберите из верхнего уровня `start` и `auth`. Два варианта одного ключа, например `OFFSET` и `offset`, дают `Error::Params` до HTTP. Вложенные ключи остаются без изменений.
-- Если `next` отсутствует, текущая страница последняя. Повтор или уменьшение смещения даёт `Error::CursorStalled`. Автоматический обход на REST v3 недоступен. Пакетные запросы REST v3 выполняет отдельный `BatchV3`, см. [проверку batch v3](batch-v3-probe.md#ru).
+- The name matches `[A-Za-z_][A-Za-z0-9_]*`. The names `auth`, `filter`, `order`, `sort` and `select` are reserved in any case.
+- The initial offset is set in the selected field as a number or a string of decimal digits in the `u64` range. By default, zero is sent. The key lookup is case-insensitive, and the request uses exactly the spelling given in the third argument.
+- When you choose another cursor, remove `start` and `auth` from the top level. Two variants of one key, for example `OFFSET` and `offset`, give `Error::Params` before any HTTP request. Nested keys stay unchanged.
+- If `next` is missing, the current page is the last one. A repeated or decreasing offset gives `Error::CursorStalled`. Automatic pagination is not available on REST v3. A separate `BatchV3` runs REST v3 batch requests, see the [batch v3 check](batch-v3-probe.md#ru).
 
-## Ограничить работу за один вызов
+## Limit the work per call
 
-`take_with_page_limit(n, max_pages)` возвращает до `n` строк и загружает не более `max_pages` новых страниц. Следующий вызов получает собственный лимит. При нуле страниц доступны только строки из буфера, а при нуле строк буфер сохраняется. `take(n)` по-прежнему работает без ограничения по числу страниц. `next_page()` сначала отдаёт остаток буфера.
+`take_with_page_limit(n, max_pages)` returns up to `n` rows and loads no more than `max_pages` new pages. The next call gets its own limit. With zero pages, only rows from the buffer are available, and with zero rows, the buffer is kept. `take(n)` still works without a limit on the number of pages. `next_page()` returns the rest of the buffer first.
 
 ```no_run
 use bitrix24::{Client, Result, ScanOptions};
@@ -41,15 +41,15 @@ async fn count_deals(client: &Client) -> Result<usize> {
 }
 ```
 
-Короткая порция может означать исчерпание лимита. Проверяйте `is_exhausted()` — он возвращает `true`, когда конец списка подтверждён и буфер пуст. Лимит считает логические загрузки страниц. Одна загрузка может потребовать нескольких HTTP-попыток. Повторы чтения и ожидание OAuth входят в [таймаут страницы](call-timeout.md).
+A short portion may mean that the limit ran out. Check `is_exhausted()`: it returns `true` when the end of the list is confirmed and the buffer is empty. The limit counts logical page loads. One load may need several HTTP attempts. Read retries and waiting for OAuth are included in the [page timeout](call-timeout.md).
 
-Для `scan` нужен уникальный числовой ID. При явном `select` включите его в выборку. Клиент отправляет `start=-1`. При сортировке по возрастанию следующая страница запрашивается с `>ID`, при убывании с `<ID`. Границу задаёт последняя строка полностью проверенной страницы. Даже после одной строки нужен следующий запрос. Конец подтверждает пустой массив без `next`. При одновременных изменениях на сервере обход не гарантирует снимок данных на один момент.
+`scan` needs a unique numeric ID. With an explicit `select`, include it in the selection. The client sends `start=-1`. In ascending order, the next page is requested with `>ID`, in descending order with `<ID`. The last row of a fully validated page sets the boundary. Even after a single row, another request is needed. An empty array without `next` confirms the end. If data changes on the server at the same time, the scan does not guarantee a snapshot of the data at one point in time.
 
-Для обоих режимов пустая страница с `next` означает `Error::CursorStalled`. После ошибки курсор и `total` остаются на последней принятой странице. Уже загруженные строки сохраняются. Повторите вызов на том же `Pager` или заберите накопленное через `take_with_page_limit(n, 0)`.
+In both modes, an empty page with `next` means `Error::CursorStalled`. After an error, the cursor and `total` stay at the last accepted page. Rows that are already loaded are kept. Repeat the call on the same `Pager` or take the accumulated rows with `take_with_page_limit(n, 0)`.
 
-## Сопоставить ID с командами
+## Match IDs to commands
 
-`BatchResult::ids_by_position()` возвращает `Vec<Option<Id>>` длиной `order().len()`, включая все команды в `Error::Chunked.partial`. Индекс совпадает с порядком добавления команд. Привычный `ids()` сохраняет ошибки декодирования и команд, пропуская `Unknown` и `NotSent`.
+`BatchResult::ids_by_position()` returns a `Vec<Option<Id>>` of length `order().len()`, including all commands in `Error::Chunked.partial`. The index matches the order in which the commands were added. The familiar `ids()` keeps decoding and command errors and skips `Unknown` and `NotSent`.
 
 ```no_run
 use bitrix24::{Batch, BatchResult, Client, CmdId, Error, Id, Result};
@@ -72,6 +72,6 @@ async fn submit(
 }
 ```
 
-В позиции будет `Some(Id)`, только если команда успешно вернула положительный ID отдельным числом или десятичной строкой. Ноль, `null`, `true`, объект с вложенным ID и другие ответы без такого ID дают `None`. Для разбора используйте `state()`, `get()` и `decode()`. Статусы `Failed`, `Skipped`, `Unknown` и `NotSent` тоже дают `None`.
+A position contains `Some(Id)` only if the command successfully returned a positive ID as a bare number or decimal string. Zero, `null`, `true`, an object with a nested ID and other responses without such an ID give `None`. To examine them, use `state()`, `get()` and `decode()`. The `Failed`, `Skipped`, `Unknown` and `NotSent` statuses also give `None`.
 
-Например, при потере ответа на вторую часть из 101 команды первые 50 позиций сохранят подтверждённые ID, позиции 51–100 получат статус `Unknown`, а 101-я — `NotSent`. Если часть ответа удалось подтвердить, её ID остаются на своих местах. Перед повтором записи с неизвестным исходом сверьте состояние на сервере.
+For example, if the response to the second chunk of a 101-command batch is lost, the first 50 positions keep their confirmed IDs, positions 51–100 get the `Unknown` status, and position 101 gets `NotSent`. If part of the response could be confirmed, its IDs stay in their places. Before retrying a write with an unknown outcome, reconcile the state on the server.

@@ -1,26 +1,26 @@
-# Настройки смарт-процессов в REST v1
+# Smart process settings in REST v1
 
-При включённой Cargo feature `typed` методы доступны через `client.crm_types()`, типы — в `bitrix24::typed::crm::types`. Нужен клиент REST v1 с адресом `/rest/…/`, скоупом `crm` и правами на соответствующую операцию. Для адреса REST v3 все семь методов возвращают `Error::V3Unsupported` до HTTP.
+With the `typed` Cargo feature enabled, the methods are available through `client.crm_types()` and the types are in `bitrix24::typed::crm::types`. You need a REST v1 client with a `/rest/…/` endpoint, the `crm` scope and permissions for the operation in question. For a REST v3 endpoint, all seven methods return `Error::V3Unsupported` before any HTTP request.
 
-У смарт-процесса два идентификатора. Поле `id` типа `bitrix24::Id` указывает на запись настроек. По нему смарт-процесс изменяют и удаляют. Поле `entityTypeId` задаёт тип объектов CRM. Его значение имеет тот же тип `EntityTypeId`, который принимает [client.items()](typed-items.md). Оба идентификатора при чтении могут быть числами или десятичными строками. SDK отправляет их числами.
+A smart process has two identifiers. The `id` field of the `bitrix24::Id` type points to the settings record. It is used to change and delete the smart process. The `entityTypeId` field identifies the CRM object type. Its value has the same `EntityTypeId` type that [client.items()](typed-items.md) takes. When read, both identifiers can be numbers or decimal strings. The SDK sends them as numbers.
 
-## Вызовы и ответы
+## Calls and responses
 
-В таблице указаны поля запроса и успешное значение внутри `bitrix24::Result`. Ссылки ведут в официальный справочник Битрикс24.
+The table lists the request fields and the successful value inside `bitrix24::Result`. The links lead to the official Bitrix24 reference.
 
-| Вызов SDK | Метод REST | Поля запроса | Результат |
+| SDK call | REST method | Request fields | Result |
 | --- | --- | --- | --- |
-| `list(&ListParams)` | [crm.type.list](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-list.html) | Необязательные `filter`, `order`, `start` | `ListResult` с `result.types` и внешними `next`, `total` |
-| `get(id)` | [crm.type.get](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-get.html) | `id` | `CrmType` из `result.type` |
-| `get_by_entity_type_id(kind)` | [crm.type.getByEntityTypeId](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-get-by-entity-type-id.html) | `entityTypeId` | `CrmType` из `result.type` |
-| `fields()` | [crm.type.fields](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-fields.html) | Без параметров | `Fields` из `result.fields`, описания настроек по имени |
-| `add(&TypeFields)` | [crm.type.add](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-add.html) | `fields` с обязательным `title` | Созданный `CrmType` из `result.type` |
-| `update(id, &TypeFields)` | [crm.type.update](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-update.html) | `id` и `fields` с изменениями | Сохранённый `CrmType` из `result.type` |
-| `delete(id)` | [crm.type.delete](https://apidocs.bitrix24.ru/api-reference/crm/universal/user-defined-object-types/crm-type-delete.html) | `id` | `()` только при `"result": []` |
+| `list(&ListParams)` | [crm.type.list](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-list.html) | Optional `filter`, `order`, `start` | `ListResult` with `result.types` and the outer `next`, `total` |
+| `get(id)` | [crm.type.get](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-get.html) | `id` | `CrmType` from `result.type` |
+| `get_by_entity_type_id(kind)` | [crm.type.getByEntityTypeId](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-get-by-entity-type-id.html) | `entityTypeId` | `CrmType` from `result.type` |
+| `fields()` | [crm.type.fields](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-fields.html) | No parameters | `Fields` from `result.fields`, settings descriptions by name |
+| `add(&TypeFields)` | [crm.type.add](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-add.html) | `fields` with a required `title` | The created `CrmType` from `result.type` |
+| `update(id, &TypeFields)` | [crm.type.update](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-update.html) | `id` and `fields` with the changes | The saved `CrmType` from `result.type` |
+| `delete(id)` | [crm.type.delete](https://apidocs.bitrix24.com/api-reference/crm/universal/user-defined-object-types/crm-type-delete.html) | `id` | `()` only for `"result": []` |
 
-Удалить можно только смарт-процесс без элементов. При HTTP 200 с `result: null` удаление не подтверждено, SDK вернёт `Error::Protocol`. Для ответа с одной записью SDK проверяет положительный `id` и совпадение идентификатора с переданным в запросе.
+Only a smart process without items can be deleted. With HTTP 200 and `result: null`, the deletion is not confirmed and the SDK returns `Error::Protocol`. For a response with a single record, the SDK checks that `id` is positive and that the identifier matches the one passed in the request.
 
-## Поиск и чтение
+## Search and reading
 
 ```no_run
 use bitrix24::{Client, Result};
@@ -39,19 +39,19 @@ async fn settings(client: &Client, kind: EntityTypeId) -> Result<CrmType> {
 }
 ```
 
-- `list` читает одну страницу до 50 записей. Пустой массив `result.types` даёт пустой вектор. При наличии `next` преобразуйте смещение в `i64` через `i64::try_from` и передайте в `start`. Значение `start: Some(-1)` отключает `next` и `total`. Нулевой счётчик сохраняется как `Some(0)`.
-- `filter` принимает объект REST v1, например `{"%title":"Поставка"}`. Для цифрового рабочего места укажите положительный `customSectionId` без префикса и без `logic` в корне фильтра. `Order` сохраняет приоритет ключей. Дубликат ключа вызывает `Error::Params` до отправки.
-- В списке нет `relations` и `linkedUserFields`. Для чтения связей используйте один из двух методов получения настроек по идентификатору. Описания полей самих элементов доступны через `client.items().fields(kind)`.
-- Пропущенные и равные `null` поля записей дают `None`. Исходный JSON с неизвестными полями остаётся в `raw`. Он может содержать персональные данные. У [настроек смарт-процесса](https://apidocs.bitrix24.ru/api-reference/crm/data-types.html) признаки `is*` приходят строками `"Y"` и `"N"`, а в описаниях полей `fields()` используются логические значения, включая `false`.
+- `list` reads one page of up to 50 records. An empty `result.types` array gives an empty vector. If `next` is present, convert the offset to `i64` with `i64::try_from` and pass it in `start`. The value `start: Some(-1)` turns off `next` and `total`. A zero count is kept as `Some(0)`.
+- `filter` takes a REST v1 object, for example `{"%title":"Delivery"}`. For a digital workplace, specify a positive `customSectionId` without a prefix and without `logic` at the root of the filter. `Order` preserves the priority of keys. A duplicate key causes `Error::Params` before sending.
+- The list does not contain `relations` or `linkedUserFields`. To read the links, use one of the two methods that get the settings by identifier. Descriptions of the fields of the items themselves are available through `client.items().fields(kind)`.
+- Omitted record fields and fields equal to `null` become `None`. The original JSON with unknown fields stays in `raw`. It can contain personal data. In [smart process settings](https://apidocs.bitrix24.com/api-reference/crm/data-types.html), the `is*` flags arrive as the strings `"Y"` and `"N"`, while the `fields()` field descriptions use boolean values, including `false`.
 
-## Запись и повторы
+## Writes and retries
 
 ```no_run
 use bitrix24::{Client, Id, Result};
 use bitrix24::typed::crm::types::{CrmType, TypeFields, YesNo};
 
 async fn create(client: &Client) -> Result<CrmType> {
-    client.crm_types().add(&TypeFields::new("Поставки")).await
+    client.crm_types().add(&TypeFields::new("Deliveries")).await
 }
 
 async fn change(client: &Client, id: Id) -> Result<CrmType> {
@@ -64,8 +64,8 @@ async fn change(client: &Client, id: Id) -> Result<CrmType> {
 }
 ```
 
-- При создании портал может назначить `entityTypeId` сам. Допустимы и явные значения от 128 до 191 включительно либо чётные числа от 1030. При обновлении этот идентификатор менять нельзя.
-- `None` пропускает поле. Типизированное значение имеет приоритет над одноимённым ключом `extra`. В `days_before_close` можно передать от 0 до 365 дней. Явный JSON `null` снимает срок.
-- Для обычных флагов используйте `YesNo`. Внутри `RelationInput` и `linked_user_fields` используйте `LinkFlag(true)` или `LinkFlag(false)`. Они передают строки `"true"` и `"false"`. При чтении значениями этих флагов будут `YesNo`.
-- Переданная группа `parent` или `child` заменяет список связей этой группы. Пропущенная группа сохраняется. Предустановленные связи изменять нельзя. При ошибке сохранения связей остальные настройки уже могут быть записаны.
-- Чтения используют `CallOptions::idempotent()`. Записи используют стандартную политику клиента. При `QUERY_LIMIT_EXCEEDED` допустим повтор в пределах лимита попыток. После обрыва соединения или HTTP 502 без кода REST клиент не повторяет запись. Перед ручным повтором проверьте состояние смарт-процесса.
+- On creation, the portal can assign `entityTypeId` itself. Explicit values are also allowed: any number from 128 to 191 inclusive, or any even number starting at 1030. On update, this identifier cannot be changed.
+- `None` omits the field. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. In `days_before_close`, you can pass from 0 to 365 days. An explicit JSON `null` removes the period.
+- For regular flags, use `YesNo`. Inside `RelationInput` and `linked_user_fields`, use `LinkFlag(true)` or `LinkFlag(false)`. They pass the strings `"true"` and `"false"`. When read, the values of these flags are `YesNo`.
+- A supplied `parent` or `child` group replaces the list of links in that group. An omitted group is kept. Predefined links cannot be changed. If saving the links fails, the other settings may already have been written.
+- Reads use `CallOptions::idempotent()`. Writes use the client's standard policy. On `QUERY_LIMIT_EXCEEDED`, a retry is allowed within the attempt limit. After a dropped connection or HTTP 502 without a REST code, the client does not retry a write. Before you retry manually, check the state of the smart process.

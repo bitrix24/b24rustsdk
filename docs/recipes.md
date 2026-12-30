@@ -1,8 +1,8 @@
-# Примеры интеграции
+# Integration examples
 
-Во всех примерах асинхронный код работает в Tokio. Первые три используют базовую сборку. Следующие требуют `oauth`, `app` или `multipart`. Для типизированного чтения v1 и v3 см. [отдельный пример](typed-0.1.md).
+In all examples, async code runs on Tokio. The first three use the default build. The following ones require `oauth`, `app` or `multipart`. For typed v1 and v3 reads, see the [separate example](typed-0.1.md).
 
-## Прочитать профиль
+## Read a profile
 
 ```rust,no_run
 use bitrix24::{Client, Id, Result};
@@ -20,9 +20,9 @@ async fn user_id(client: &Client) -> Result<Id> {
 }
 ```
 
-## Выгрузить сделки по возрастанию ID
+## Export deals in ascending ID order
 
-Обрабатывайте данные по страницам. При изменении записей во время чтения выборка может измениться.
+Process the data page by page. If records change during the read, the result set may change.
 
 ```rust,no_run
 use bitrix24::{Client, Result, ScanOptions};
@@ -33,18 +33,18 @@ async fn export(client: &Client) -> Result<usize> {
     let mut scan = client.scan("crm.deal.list", &params, ScanOptions::asc())?;
     let mut count = 0;
     while let Some(rows) = scan.next_page().await? {
-        // Здесь можно сохранить страницу в целевой системе.
+        // Save the page to the target system here.
         count += rows.len();
     }
     Ok(count)
 }
 ```
 
-## Разобрать частичный результат batch
+## Handle a partial batch result
 
-В этом примере каждая команда создаёт запись и возвращает положительный ID. Функция сохраняет подтверждённые ID вместе с именами команд в переданном векторе. В приложении храните этот журнал отдельно для каждого пакета. Перед повтором записи проверьте исходы `Unknown` и ответы без ожидаемого ID.
+In this example, each command creates a record and returns a positive ID. The function saves the confirmed IDs together with the command names in the supplied vector. In your application, keep this log separately for each batch. Before retrying a write, check `Unknown` outcomes and responses without the expected ID.
 
-Если есть ссылки, включите `batch.halt`. Каждая ссылка должна указывать на более раннюю команду той же части. Для собственных имён команд используйте хотя бы один нецифровой символ.
+If there are references, enable `batch.halt`. Each reference must point to an earlier command in the same chunk. Use at least one non-numeric character in your own command names.
 
 ```rust
 use bitrix24::{Batch, BatchResult, Client, CmdId, Error, Id};
@@ -87,11 +87,11 @@ async fn run(
 # fn main() { check_recipe(); }
 ```
 
-При `RunError::Partial(result)` проверьте `result.state(id)`, `result.errors()` и `result.ids_by_position()`. При `RunError::Sdk(Error::Chunked { partial, chunk, source, .. })` те же состояния доступны в `partial`, а номер части и причина сбоя сохранены. Например, при отказе команды 52 из 120 с `halt = true` журнал содержит 51 ID, ещё 48 команд пропущены и 20 не отправлены.
+On `RunError::Partial(result)`, check `result.state(id)`, `result.errors()` and `result.ids_by_position()`. On `RunError::Sdk(Error::Chunked { partial, chunk, source, .. })`, the same states are available in `partial`, and the chunk number and the cause of the failure are preserved. For example, if command 52 of 120 fails with `halt = true`, the log contains 51 IDs, another 48 commands are skipped and 20 are not sent.
 
-## Обменять код и сохранить первую пару
+## Exchange a code and save the first pair
 
-Используйте одноразовый случайный `state`, связанный с попыткой входа. Извлеките ожидаемое значение из сессии пользователя и удалите его до вызова. Передайте хранилище новой выдачи с начальной версией 0. Реализация `TokenStore` атомарно сохраняет пару и увеличивает версию. Пример реализации в памяти есть в [тестах OAuth](../src/oauth/tests.rs).
+Use a one-time random `state` bound to the sign-in attempt. Take the expected value from the user's session and delete it before the call. Pass a store for the new grant with initial version 0. The `TokenStore` implementation atomically saves the pair and increments the version. For an example of an in-memory implementation, see the [OAuth tests](../src/oauth/tests.rs).
 
 ```rust,no_run
 use bitrix24::{Client, oauth::{self, OAuthError, Session, TokenStore}};
@@ -114,11 +114,11 @@ async fn complete_login(
 }
 ```
 
-Разделяйте хранилища по приложению, установке, пользователю и выдаче. Для повторного запуска загрузите сохранённую пару через `Session::load`. Когда несколько процессов используют один грант, приложение координирует обновление между ними.
+Separate stores by application, installation, user and grant. To start again, load the saved pair with `Session::load`. When several processes use one grant, the application coordinates the refresh between them.
 
-## Проверить входящее событие
+## Verify an incoming event
 
-Выберите активную установку по ID приложения и `member_id`. Установка может отсутствовать при первом `ONAPPINSTALL`. После проверки приложение само сохраняет замену или отключает установку при удалении. Полезную нагрузку события валидируйте отдельно.
+Select the active installation by application ID and `member_id`. The installation may be absent on the first `ONAPPINSTALL`. After verification, the application itself saves the replacement or disables the installation on uninstall. Validate the event payload separately.
 
 ```rust,no_run
 use bitrix24::app::{AppEvent, AppError, Installation, Verified, Verifier};
@@ -131,9 +131,9 @@ async fn event(
 }
 ```
 
-## Отправить файл
+## Send a file
 
-Передайте имя метода, поля и файла по контракту конкретного метода v1. Убедитесь, что метод поддерживает multipart. По умолчанию SDK ограничивает размер данных значением 16 МиБ.
+Pass the method name, the fields and the file according to the contract of the specific v1 method. Make sure that the method supports multipart. By default, the SDK limits the data size to 16 MiB.
 
 ```rust,no_run
 use bitrix24::{Client, CallResult, Result, Upload};
@@ -144,9 +144,9 @@ async fn upload(client: &Client, method: &str, field: &str, bytes: Vec<u8>) -> R
 }
 ```
 
-### Загрузить DOCX в шаблон CRM
+### Upload a DOCX to a CRM template
 
-Методы `crm.documentgenerator.template.add` и `crm.documentgenerator.template.update` читают файл только как пару `[имя, base64]` в `fields.file`. Сервер отвечает HTTP 400 на отдельную двоичную часть `fields[file]`. С Cargo feature `typed` передайте байты файла в `TemplateFile::from_bytes`, и SDK закодирует их сам.
+The `crm.documentgenerator.template.add` and `crm.documentgenerator.template.update` methods read the file only as a `[name, base64]` pair in `fields.file`. The server responds with HTTP 400 to a separate binary part `fields[file]`. With the `typed` Cargo feature, pass the file bytes to `TemplateFile::from_bytes`, and the SDK encodes them itself.
 
 ```rust,no_run
 # #[cfg(feature = "typed")]
@@ -156,13 +156,13 @@ async fn add_template(client: &bitrix24::Client, numerator: bitrix24::Id, docx: 
     use bitrix24::typed::templates::{TemplateFields, TemplateFile, YesNo};
     // let docx = std::fs::read("contract.docx")?;
     let file = TemplateFile::from_bytes("contract.docx", docx)?;
-    let mut fields = TemplateFields::new("Договор", file, numerator, "ru", vec!["2".into()]);
+    let mut fields = TemplateFields::new("Contract", file, numerator, "ru", vec!["2".into()]);
     fields.active = Some(YesNo::No);
     client.templates().add(&fields).await
 }
 ```
 
-Тот же `TemplateFile` заменяет файл через `update(id, &fields)`. `from_bytes` возвращает `Error::Params`, если имя и закодированное содержимое превышают 16 МиБ, как и лимит `Upload` по умолчанию. Для формы multipart используйте `Upload::base64_file`: он создаёт текстовые поля `fields[file][0]` и `fields[file][1]` и учитывает длину кодированного текста в лимите.
+The same `TemplateFile` replaces the file through `update(id, &fields)`. `from_bytes` returns `Error::Params` if the name and encoded content exceed 16 MiB, the same as the default `Upload` limit. For a multipart form, use `Upload::base64_file`: it creates the text fields `fields[file][0]` and `fields[file][1]` and counts the length of the encoded text toward the limit.
 
 ```rust,no_run
 use bitrix24::{CallResult, Client, Result, Upload};
@@ -173,6 +173,6 @@ async fn add_template(client: &Client, fields: Upload, bytes: Vec<u8>) -> Result
 }
 ```
 
-`call_multipart` отклоняет `Upload::file` для этих двух методов до HTTP с подсказкой `Upload::base64_file`. Для других методов, например `disk.*`, двоичная часть передаётся как прежде. Клиент не меняет способ передачи после ошибки записи.
+`call_multipart` rejects `Upload::file` for these two methods before any HTTP request and suggests `Upload::base64_file`. For other methods, such as `disk.*`, the binary part is sent as before. The client does not change the transfer format after a write error.
 
-[Полная форма и проверка содержимого](../examples/acceptance/files.rs) · [Создание шаблона CRM](https://apidocs.bitrix24.ru/api-reference/crm/document-generator/templates/crm-document-generator-template-add.html) · [Форматы загрузки](https://apidocs.bitrix24.ru/api-reference/files/how-to-upload-files.html)
+[Full form and content check](../examples/acceptance/files.rs) · [Create a CRM template](https://apidocs.bitrix24.com/api-reference/crm/document-generator/templates/crm-document-generator-template-add.html) · [Upload formats](https://apidocs.bitrix24.com/api-reference/files/how-to-upload-files.html)

@@ -1,24 +1,24 @@
-# Шаблоны реквизитов CRM в REST v1
+# CRM requisite presets in REST v1
 
-Включите Cargo feature `typed`. Используйте `client.requisite_presets()` с клиентом REST v1 и скоупом `crm`. Типы находятся в `bitrix24::typed::requisite_presets`. На клиенте REST v3 все семь методов возвращают `Error::V3Unsupported` до проверки параметров и отправки запроса.
+Enable the Cargo feature `typed`. Use `client.requisite_presets()` with a REST v1 client and the `crm` scope. The types are in `bitrix24::typed::requisite_presets`. On a REST v3 client, all seven methods return `Error::V3Unsupported` before checking the parameters or sending a request.
 
-В официальной документации `fields`, `get` и `list` отмечены как устаревшие (`DEPRECATED`). Для чтения активных шаблонов компании или контакта есть [методы REST v3](typed-requisite-presets.md). Версия v1 нужна для совместимости, в том числе для фильтрации и чтения `ACTIVE` и `XML_ID`. Описание свойств самого шаблона и настройка [состава его полей](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/index.html) выполняются разными методами.
+In the official documentation, `fields`, `get` and `list` are marked as deprecated (`DEPRECATED`). To read the active presets of a company or contact, there are [REST v3 methods](typed-requisite-presets.md). The v1 version is needed for compatibility, including filtering and reading `ACTIVE` and `XML_ID`. Different methods describe the properties of the preset itself and configure [the set of its fields](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/index.html).
 
-| Вызов SDK | Официальный метод и параметры | Результат SDK |
+| SDK call | Official method and parameters | SDK result |
 | --- | --- | --- |
-| `fields()` | [crm.requisite.preset.fields](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-fields.html) без параметров | `Fields` с описаниями по коду поля |
-| `get(id)` | [crm.requisite.preset.get](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-get.html) принимает `id` | `Preset` с запрошенным ID |
-| `list(&params)` | [crm.requisite.preset.list](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-list.html) принимает `select`, `filter`, `order`, `start` | `ListResult` с `presets`, `next` и `total` |
-| `countries()` | [crm.requisite.preset.countries](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-countries.html) без параметров | `Vec<Country>` в порядке ответа |
-| `add(&fields)` | [crm.requisite.preset.add](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-add.html) принимает `fields` | Положительный `Id` нового шаблона |
-| `update(id, &fields)` | [crm.requisite.preset.update](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-update.html) принимает `id` и `fields` | `bool`, включая `false` |
-| `delete(id)` | [crm.requisite.preset.delete](https://apidocs.bitrix24.ru/api-reference/crm/requisites/presets/crm-requisite-preset-delete.html) принимает `id` | `bool`, включая `false` |
+| `fields()` | [crm.requisite.preset.fields](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-fields.html) without parameters | `Fields` with descriptions by field code |
+| `get(id)` | [crm.requisite.preset.get](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-get.html) takes `id` | `Preset` with the requested ID |
+| `list(&params)` | [crm.requisite.preset.list](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-list.html) takes `select`, `filter`, `order`, `start` | `ListResult` with `presets`, `next` and `total` |
+| `countries()` | [crm.requisite.preset.countries](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-countries.html) without parameters | `Vec<Country>` in response order |
+| `add(&fields)` | [crm.requisite.preset.add](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-add.html) takes `fields` | Positive `Id` of the new preset |
+| `update(id, &fields)` | [crm.requisite.preset.update](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-update.html) takes `id` and `fields` | `bool`, including `false` |
+| `delete(id)` | [crm.requisite.preset.delete](https://apidocs.bitrix24.com/api-reference/crm/requisites/presets/crm-requisite-preset-delete.html) takes `id` | `bool`, including `false` |
 
-## Выбрать страну и прочитать страницу
+## Choose a country and read a page
 
-Найдите страну по двухбуквенному коду `CODE`. В `COUNTRY_ID` передавайте числовой `ID` из справочника портала. `TITLE` содержит локализованное название страны. При создании [реквизита](typed-requisites.md) укажите в `PRESET_ID` идентификатор выбранного шаблона.
+Find the country by its two-letter code `CODE`. In `COUNTRY_ID`, pass the numeric `ID` from the portal's country dictionary (`countries()`). `TITLE` contains the localized country name. When creating a [requisite](typed-requisites.md), specify the ID of the selected preset in `PRESET_ID`.
 
-Примеры выполняются на локальных HTTP-ответах с синтетическими данными.
+The examples run on local HTTP responses with synthetic data.
 
 ```rust
 use bitrix24::{Client, Error, Id};
@@ -30,9 +30,9 @@ use serde_json::json;
 # let server = MockServer::start().await;
 # let client = Client::builder(format!("{}/rest/1/test/", server.uri())).allow_http_loopback().no_proxy().build()?;
 # for (action, body) in [
-#     ("countries", json!({"result":[{"ID":"1","CODE":"RU","TITLE":"Россия"}]})),
+#     ("countries", json!({"result":[{"ID":"1","CODE":"RU","TITLE":"Russia"}]})),
 #     ("fields", json!({"result":{"COUNTRY_ID":{"type":"integer","isImmutable":true}}})),
-#     ("list", json!({"result":[{"ID":"41","NAME":"Пример"}],"total":1})),
+#     ("list", json!({"result":[{"ID":"41","NAME":"Example"}],"total":1})),
 #     ("get", json!({"result":{"ID":41,"COUNTRY_ID":"1","SORT":"0"}})),
 # ] {
 #     Mock::given(path(format!("/rest/1/test/crm.requisite.preset.{action}.json")))
@@ -62,15 +62,15 @@ if let Some(id) = page.presets.first().and_then(|row| row.id) {
 # }
 ```
 
-На странице до 50 записей. Для следующего запроса передайте в `start` значение `page.next`. Остановитесь при `None`. Отсутствующий счётчик `total` отличается от `Some(0)`. Фильтр принимает коды полей шаблона с операторами REST v1. Для `@ID` и `!@ID` передайте массив. Приоритет сортировки задаёт порядок элементов `Order`.
+A page has up to 50 records. For the next request, pass the value of `page.next` in `start`. Stop at `None`. A missing `total` count is different from `Some(0)`. The filter accepts preset field codes with REST v1 operators. For `@ID` and `!@ID`, pass an array. The order of the elements in `Order` sets the sorting priority.
 
-Пустой или пропущенный `select` выбирает все поля. В этом случае, а также при выборе `ID` или `*`, каждая строка должна содержать положительный ID. При другой проекции ID может отсутствовать. Необязательные поля и JSON `null` дают `None`. Пустая строка в `DATE_MODIFY` сохраняется. ID и `SORT` читаются из чисел и десятичных строк. У `Preset`, `Country` и `Field` есть исходный JSON в `raw`. Не записывайте его в журнал.
+An empty or omitted `select` selects all fields. In this case, and also when `ID` or `*` is selected, each row must contain a positive ID. With another projection, the ID may be absent. Omitted optional fields and JSON `null` give `None`. An empty string in `DATE_MODIFY` is preserved. IDs and `SORT` are read from numbers and decimal strings. `Preset`, `Country` and `Field` have the original JSON in `raw`. Do not log it.
 
-При точном фильтре `ID` или `=ID` SDK сверяет каждый возвращённый ID по числовому значению. Строка `"041"` и число `41` совпадают. Если проекция допускает отсутствие ID, SDK не подставляет его из фильтра. В массивах `@ID` и `!@ID` допустимы числа и десятичные строки. Некорректный элемент или противоречие двух точных условий вызывают `Error::Params` до HTTP.
+With an exact filter `ID` or `=ID`, the SDK compares each returned ID by its numeric value. The string `"041"` and the number `41` match. If the projection allows the ID to be absent, the SDK does not substitute it from the filter. The arrays `@ID` and `!@ID` accept numbers and decimal strings. An invalid element or a contradiction between two exact conditions causes `Error::Params` before any HTTP request.
 
-## Создать, изменить и удалить тестовый шаблон
+## Create, update and delete a test preset
 
-`PresetFields::new` устанавливает тип родителя `ENTITY_TYPE_ID = 8` (реквизит). Для создания обязательны также положительный `COUNTRY_ID` и непустое `NAME`. При изменении снова передайте `NAME`. Тип родителя и страна неизменяемы. Для `XML_ID` не используйте зарезервированный префикс `#CRM_REQUISITE_PRESET_DEF_`.
+`PresetFields::new` sets the parent type `ENTITY_TYPE_ID = 8` (requisite). Creation also requires a positive `COUNTRY_ID` and a nonempty `NAME`. When updating, pass `NAME` again. The parent type and the country are immutable. Do not use the reserved prefix `#CRM_REQUISITE_PRESET_DEF_` for `XML_ID`.
 
 ```rust
 use bitrix24::{Client, Id};
@@ -85,12 +85,12 @@ use bitrix24::typed::requisite_presets::{PresetFields, YesNo};
 #         .respond_with(ResponseTemplate::new(200).set_body_raw(format!(r#"{{"result":{value}}}"#), "application/json")).expect(1).mount(&server).await;
 # }
 let api = client.requisite_presets();
-let mut fields = PresetFields::new(Id(1), "Учебный шаблон");
+let mut fields = PresetFields::new(Id(1), "Training preset");
 fields.active = Some(YesNo::No);
 fields.sort = Some(0);
 let id = api.add(&fields).await?;
 let change = PresetFields {
-    name: Some("Новое название".into()),
+    name: Some("New name".into()),
     ..Default::default()
 };
 let changed = api.update(id, &change).await?;
@@ -100,6 +100,6 @@ let deleted = api.delete(id).await?;
 # }
 ```
 
-В `extra` допустимы только документированные поля записи. Типизированное значение имеет приоритет при совпадении ключей. Неверные параметры вызывают `Error::Params` до HTTP. Неверная форма результата или несовпадение ID в `get` дают `Error::Protocol`. Значение `false` в ответе на изменение или удаление означает, что действие не выполнено.
+Only documented writable fields are allowed in `extra`. If the same key is set both in a typed field and in `extra`, the typed value takes precedence. Invalid parameters cause `Error::Params` before any HTTP request. An invalid result shape or an ID mismatch in `get` gives `Error::Protocol`. The value `false` in a response to an update or deletion means that the action was not performed.
 
-При обрыве связи, тайм-ауте попытки или HTTP 502 без кода API клиент может повторить только чтение. Перед ручным повтором записи сверьте состояние через `get` или `list`. При явном отказе до выполнения, например `QUERY_LIMIT_EXCEEDED`, действует общая политика повторов SDK.
+On a dropped connection, an attempt timeout or HTTP 502 without an API code, the client can retry only reads. Before manually retrying a write, check the state with `get` or `list`. On an explicit rejection before execution, for example `QUERY_LIMIT_EXCEEDED`, the general SDK retry policy applies.

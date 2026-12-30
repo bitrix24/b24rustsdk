@@ -1,19 +1,19 @@
-# Локализации валют CRM в REST v1
+# CRM currency localizations in REST v1
 
-Включите `typed` и вызовите `client.currency_localizations()` на клиенте REST v1 со скоупом `crm`. Для записи нужны права на изменение настроек CRM. Локализация задаёт вид суммы на одном языке. Изменение формата не меняет курс валюты.
+Enable `typed` and call `client.currency_localizations()` on a REST v1 client with the `crm` scope. Writing requires permission to change CRM settings. A localization sets how an amount looks in one language. Changing the format does not change the exchange rate.
 
-| Метод | Параметры REST | Что вернёт SDK из `result` |
+| Method | REST parameters | What the SDK returns from `result` |
 | --- | --- | --- |
-| [crm.currency.localizations.fields](https://apidocs.bitrix24.ru/api-reference/crm/currency/localizations/crm-currency-localizations-fields.html) | `{}` | `Fields` с описаниями по коду поля, например `DECIMALS` |
-| [crm.currency.localizations.get](https://apidocs.bitrix24.ru/api-reference/crm/currency/localizations/crm-currency-localizations-get.html) | `{"id":"CLF"}` | `Localizations` с настройками `Localization` по коду языка |
-| [crm.currency.localizations.set](https://apidocs.bitrix24.ru/api-reference/crm/currency/localizations/crm-currency-localizations-set.html) | `{"id":"CLF","localizations":{"ru":{"FORMAT_STRING":"# CLF","DECIMALS":4}}}` | `bool` для всего запроса |
-| [crm.currency.localizations.delete](https://apidocs.bitrix24.ru/api-reference/crm/currency/localizations/crm-currency-localizations-delete.html) | `{"id":"CLF","lids":["ru"]}` | `bool` для всего запроса |
+| [crm.currency.localizations.fields](https://apidocs.bitrix24.com/api-reference/crm/currency/localizations/crm-currency-localizations-fields.html) | `{}` | `Fields` with descriptions by field code, for example `DECIMALS` |
+| [crm.currency.localizations.get](https://apidocs.bitrix24.com/api-reference/crm/currency/localizations/crm-currency-localizations-get.html) | `{"id":"CLF"}` | `Localizations` with `Localization` settings by language code |
+| [crm.currency.localizations.set](https://apidocs.bitrix24.com/api-reference/crm/currency/localizations/crm-currency-localizations-set.html) | `{"id":"CLF","localizations":{"ru":{"FORMAT_STRING":"# CLF","DECIMALS":4}}}` | `bool` for the whole request |
+| [crm.currency.localizations.delete](https://apidocs.bitrix24.com/api-reference/crm/currency/localizations/crm-currency-localizations-delete.html) | `{"id":"CLF","lids":["ru"]}` | `bool` for the whole request |
 
-Код валюты `id` можно получить через [crm.currency.list](https://apidocs.bitrix24.ru/api-reference/crm/currency/crm-currency-list.html). Для [идентификаторов языков](https://apidocs.bitrix24.ru/api-reference/crm/data-types.html#lang-ids) используйте коды своего Битрикс24. Например, бразильскому португальскому соответствует `br`.
+You can get the currency code `id` with [crm.currency.list](https://apidocs.bitrix24.com/api-reference/crm/currency/crm-currency-list.html). For [language identifiers](https://apidocs.bitrix24.com/api-reference/crm/data-types.html#lang-ids), use the codes of your Bitrix24. For example, `br` corresponds to Brazilian Portuguese.
 
-## Добавить язык и проверить формат
+## Add a language and check the format
 
-В примере локальный сервер имитирует добавление русской локализации, чтение результата и удаление только этой локализации.
+In the example, a local server simulates adding a Russian localization, reading the result and deleting only that localization.
 
 ```rust
 use std::collections::BTreeMap;
@@ -61,18 +61,18 @@ assert!(api.delete("CLF", &["ru"]).await?);
 # }
 ```
 
-## Что уходит на сервер
+## What is sent to the server
 
-`set` добавляет локализацию или обновляет существующую. В запрос попадают только заданные поля. Языки, которых нет в карте, остаются без изменений. Для нового языка передайте `FORMAT_STRING` с символом `#` на месте суммы. При обновлении можно изменить только число знаков. SDK не делает предварительного чтения, поэтому наличие локализации проверяет сервер.
+`set` adds a localization or updates an existing one. Only the fields that are set go into the request. Languages that are not in the map stay unchanged. For a new language, pass `FORMAT_STRING` with the `#` character in place of the amount. On update, you can change only the number of decimal places. The SDK does not read beforehand, so the server checks whether the localization exists.
 
-В [описании полей локализации](https://apidocs.bitrix24.ru/api-reference/crm/data-types.html#crm_currency_localization) перечислены правила группировки цифр. Непустой `THOUSANDS_VARIANT` имеет приоритет над `THOUSANDS_SEP`. Чтобы отключить группировку, укажите `Some(ThousandsVariant::None)`. Для своего разделителя передайте его HTML-код, например `&#8239;`, в `thousands_sep`. При добавлении укажите `Some(ThousandsVariant::Custom)`, чтобы отправить пустой код варианта. При обновлении оставьте `thousands_variant` равным `None`.
+The [description of localization fields](https://apidocs.bitrix24.com/api-reference/crm/data-types.html#crm_currency_localization) lists the digit grouping rules. A nonempty `THOUSANDS_VARIANT` takes precedence over `THOUSANDS_SEP`. To disable grouping, specify `Some(ThousandsVariant::None)`. For a custom separator, pass its HTML code, for example `&#8239;`, in `thousands_sep`. On add, specify `Some(ThousandsVariant::Custom)` to send an empty variant code. On update, leave `thousands_variant` equal to `None`.
 
-`DECIMALS` задаёт число знаков после разделителя. SDK отправляет целое число, включая ноль, и читает целое число или строку из цифр в `DecimalPlaces(u64)`. При чтении пропуск поля и `null` дают `None`. Исходный JSON каждой локализации и каждого описания поля доступен в `raw`, включая неизвестные поля. Не выводите его в журнал. Для записи дополнительных полей используйте `extra` со значениями `Box<serde_json::value::RawValue>`. Так даже длинная десятичная дробь передаётся без округления.
+`DECIMALS` sets the number of digits after the separator. The SDK sends an integer, including zero, and reads an integer or a string of digits into `DecimalPlaces(u64)`. On read, an omitted field and `null` give `None`. The original JSON of each localization and each field description is available in `raw`, including unknown fields. Do not log it. To write additional fields, use `extra` with `Box<serde_json::value::RawValue>` values. This way even a long decimal fraction is sent without rounding.
 
-## Ошибки и повторы
+## Errors and retries
 
-До HTTP клиент отклоняет REST v3 с `Error::V3Unsupported`. Для валюты нужны три латинские буквы, для языка — две. SDK не сверяет коды с фиксированным списком. Повтор языка при записи без учёта регистра, шаблон без `#`, пустая строка разделителя тысяч и попытка подменить известное поле через `extra` дают `Error::Params` до отправки всего запроса.
+The client rejects REST v3 with `Error::V3Unsupported` before any HTTP request. A currency requires three Latin letters, a language requires two. The SDK does not check the codes against a fixed list. A language repeated on write (ignoring case), a template without `#`, an empty thousands separator string and an attempt to replace a known field through `extra` give `Error::Params`, and no part of the request is sent.
 
-`set` и `delete` возвращают `Ok(false)`, если сервер прислал `false`. Так бывает, когда ничего не изменилось, в том числе при пустых `localizations` или `lids`. SDK передаёт эти коллекции как `{}` и `[]`. Неверный тип результата, повтор ключа карты или одновременные `result` и `error` дают `Error::Protocol`. При ошибке REST с пустым кодом подробности доступны в `ApiError.description`.
+`set` and `delete` return `Ok(false)` if the server sent `false`. This happens when nothing changed, including with empty `localizations` or `lids`. The SDK sends these collections as `{}` and `[]`. An invalid result type, a repeated map key, or `result` and `error` present at the same time give `Error::Protocol`. For a REST error with an empty code, details are available in `ApiError.description`.
 
-После HTTP 502 без кода REST клиент может повторить `fields` и `get`. Он не повторяет `set` и `delete` при неизвестном исходе. Явный отказ `QUERY_LIMIT_EXCEEDED` допускает повтор в пределах настроенного числа попыток. Если исход записи неизвестен, проверьте языки через `get` перед ручным повтором.
+After HTTP 502 without a REST code, the client can retry `fields` and `get`. It does not retry `set` and `delete` when the outcome is unknown. An explicit `QUERY_LIMIT_EXCEEDED` rejection allows a retry within the configured number of attempts. If the outcome of a write is unknown, check the languages with `get` before a manual retry.
